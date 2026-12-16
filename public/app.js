@@ -11,6 +11,7 @@ import { createHelpUI } from './help.js';
 import { beginApplication, discardApplication, pendingApplication } from './seat-access.js';
 import { initTable, markTargets, selectCategory, setSheet } from './table.js';
 import { initMotion, animateProgress } from './motion.js';
+import { initArt, paintPortrait } from './art.js';
 
 const $ = id => document.getElementById(id);
 const feedback = createFeedbackUI();
@@ -273,7 +274,7 @@ async function returnToEntry(message = '') {
   $('connection-banner').hidden = true;
   $('error-banner').hidden = !message;
   if (message) showError(message);
-  document.title = '箱娃 · 旧宅入席';
+  document.title = '箱娃 · 夜探旧宅';
   const url = new URL(location.href);
   url.searchParams.delete('room');
   history.replaceState(null, '', url);
@@ -604,9 +605,14 @@ function renderSeats(container, compact = false) {
     const roundActive = state.round && !state.round.result && (state.round.silent?.turnPlayerId === player?.id && !isGhost && !isBanished || ['initial_hiding', 'visitor_reaction', 'hako_reaction', 'hako_phase'].includes(state.round.phase) && state.round.hako.playerId === player?.id && !state.round.hako.finished || state.round.phase === 'hako_phase' && player?.id === state.you && isGhost && !state.round.ghost?.finished);
     const active = player && (state.round ? roundActive : state.draft ? state.draft.turnPlayerId === player.id : state.opening ? state.opening.hakoId === player.id : state.setup?.turnPlayerId === player.id);
     const item = node('li', `seat${!player ? ' empty' : player.role === 'hako' || isGhost ? ' hako' : ''}${isBanished ? ' banished' : ''}${active ? ' active' : ''}`);
-    const mark = node('span', 'seat-mark', String(seat + 1));
+    const mark = node('span', 'seat-mark');
+    mark.append(node('span', 'seat-number', String(seat + 1)));
     mark.setAttribute('aria-hidden', 'true');
-    if (compact) item.classList.add(`seat-color-${seat}`);
+    item.classList.add('seat-color-' + seat);
+    const portrait = node('span', 'portrait');
+    portrait.setAttribute('aria-hidden', 'true');
+    paintPortrait(portrait, player);
+    mark.append(portrait);
     item.append(mark);
     const info = node('div', 'seat-info');
     info.append(node('span', 'seat-name', player ? player.name : '静候来客'));
@@ -662,7 +668,7 @@ function renderLobby() {
   const hasBots = state.players.some(player => player.isBot);
   const locked = pending || !!uncertainAction || !online;
   renderSeats($('lobby-seats'));
-  $('lobby-title').textContent = selecting ? '谁来扮演箱娃？' : '人齐，便可进宅。';
+  $('lobby-title').textContent = selecting ? '谁来扮演箱娃？' : '组队大厅';
   $('game-end-notice').textContent = state.endNotice || '';
   $('game-end-notice').hidden = selecting || !state.endNotice;
   $('lobby-count').textContent = `${state.players.length} / ${playerCount} 人入席`;
@@ -1424,6 +1430,23 @@ function renderGameStatus() {
   const visitorTurn = round && ['visitor_action', 'visitor_reveal'].includes(round.phase) ? round.silent?.turnPlayerId : null;
   const actor = visitorTurn || task.actor;
   const name = state.players.find(player => player.id === actor)?.name;
+  const acting = state.players.find(player => player.id === task.actor);
+  paintPortrait($('turn-portrait'), acting || state.players.find(player => player.id === state.you));
+  const strip = $('party-strip');
+  const roster = [...state.players].sort((a, b) => a.seat - b.seat);
+  const partyKey = JSON.stringify(roster.map(player => [player.seat, player.name, player.role, player.connected, player.id === task.actor]));
+  if (partyKey !== strip.dataset.roster) {
+    strip.dataset.roster = partyKey;
+    strip.replaceChildren(...roster.map(player => {
+      const face = node('span', 'portrait seat-color-' + player.seat);
+      paintPortrait(face, player);
+      face.title = (player.seat + 1) + '号 · ' + player.name;
+      face.classList.toggle('current', player.id === task.actor);
+      face.classList.toggle('offline', !player.connected);
+      face.append(node('span', 'seat-number', String(player.seat + 1)));
+      return face;
+    }));
+  }
   $('turn-owner').textContent = actor === state.you ? '你的回合' : name ? `${name}的回合` : '';
   $('turn-owner').hidden = !visitorTurn || visitorTurn === task.actor || !name;
   $('stage-name').textContent = round ? round.result ? '终局' : round.phase === 'hako_phase' ? '箱娃阶段' : '探索' : state.opening ? '开局配置' : state.draft ? '发牌' : '拼图';
@@ -1532,7 +1555,7 @@ function setEntryMode(mode) {
   $('entry-form-title').textContent = mode === 'join' ? '加入朋友的房间' : '创建一间旧宅';
   $('entry-form-description').textContent = mode === 'join'
     ? requestedRoom ? `朋友邀请你加入房间 ${requestedRoom.toUpperCase()}。请填写昵称入席。` : '填写昵称和朋友发来的房间码，即可入席。'
-    : '选择四人或五人，邀请朋友，也可补齐人机试玩。';
+    : '邀请朋友入宅，也可以补齐人机独自试玩。';
 }
 
 function render() {
@@ -1736,6 +1759,7 @@ function updateShareLocation() {
 compactHeader.addEventListener('change', updateShareLocation);
 const stopDragging = initTable(() => state && canPlace() && state.setup.drawnTileId);
 initMotion();
+initArt();
 for (const element of document.querySelectorAll('#floor-tabs button, #focus-current-action, #focus-inventory, #map-focus')) element.dataset.uiControl = '';
 $('event-history-toggle').firstChild.textContent = '事件 ';
 

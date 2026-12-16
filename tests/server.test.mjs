@@ -2322,3 +2322,24 @@ test('HTTP boundary rejects malformed requests and only exposes intended static 
   assert.match(maps.headers.get('content-type'), /javascript/);
   assert.match(await maps.text(), /MAP_TILES/);
 });
+
+test('both sets of game art are available locally and only approved art paths are served', async t => {
+  const { base } = await startServer(t);
+  for (const name of ['wordmark', 'moonlit', 'companions', 'playrooms', 'garden', 'charms', 'gear',
+    'calligraphy', 'rainhouse', 'witnesses', 'manor', 'desk', 'evidence']) {
+    const url = base + '/' + name + '.webp';
+    const head = await fetch(url, { method: 'HEAD' });
+    assert.equal(head.status, 200, name);
+    assert.equal(head.headers.get('content-type'), 'image/webp');
+    assert.match(head.headers.get('cache-control'), /max-age=\d+/);
+    assert.equal((await head.arrayBuffer()).byteLength, 0);
+    const response = await fetch(url);
+    assert.equal(response.status, 200);
+    const data = Buffer.from(await response.arrayBuffer());
+    assert.equal(data.length, Number(head.headers.get('content-length')));
+    assert.deepEqual(data, await readFile(new URL('../public/' + name + '.webp', import.meta.url)));
+  }
+  assert.equal((await fetch(base + '/unlisted.webp')).status, 404);
+  assert.equal((await fetch(base + '/public/gear.webp')).status, 404);
+  assert.equal((await fetch(base + '/api/health')).headers.get('cache-control'), 'no-store');
+});

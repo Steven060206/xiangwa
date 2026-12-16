@@ -250,7 +250,7 @@ async function returnedToEntry(page, roomCode) {
   assert.equal(await page.locator('#room-view').isVisible(), false);
   assert.equal(await page.locator('#connection-banner').isVisible(), false);
   assert.equal(new URL(page.url()).searchParams.has('room'), false);
-  assert.equal(await page.title(), '箱娃 · 旧宅入席');
+  assert.equal(await page.title(), '箱娃 · 夜探旧宅');
 }
 
 for (const mode of ['sse', 'poll']) {
@@ -527,4 +527,55 @@ test('five simultaneous ready clicks show each seat’s result and promote start
   await host.getByTestId('start-setup').click();
   await host.getByTestId('claim-hako').waitFor();
   assert.doesNotMatch(await host.locator('#lobby-seats').innerText(), /访问者|箱娃/);
+});
+
+test('the title screen and lobby share a local art preference without clearing entry fields', { timeout: 45000 }, async t => {
+  const { base, page } = await fixture(t, false);
+  const visitor = await page({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
+  await visitor.goto(base);
+  await visitor.locator('#entry-join').click();
+  await visitor.locator('#nickname').fill('守灯人');
+  await visitor.locator('#room-code').fill('ABCDEF');
+  const root = visitor.locator('html');
+  assert.equal(await root.getAttribute('data-art'), 'chibi');
+  await visitor.locator('#entry-view [data-art-choice=noir]').tap();
+  assert.equal(await root.getAttribute('data-art'), 'noir');
+  assert.equal(await visitor.locator('#nickname').inputValue(), '守灯人');
+  assert.equal(await visitor.locator('#room-code').inputValue(), 'ABCDEF');
+  assert.equal(await visitor.locator('#entry-join').getAttribute('aria-pressed'), 'true');
+  for (const [width, height] of [[320, 568], [375, 667], [667, 375], [844, 390], [1024, 768], [1440, 900]]) {
+    await visitor.setViewportSize({ width, height });
+    for (const theme of ['chibi', 'noir']) {
+      await visitor.locator('#entry-view [data-art-choice=' + theme + ']').click();
+      const fit = await visitor.evaluate(() => {
+        const choice = document.querySelector('.title-screen .art-choice').getBoundingClientRect();
+        const panel = document.querySelector('.entry-layout').getBoundingClientRect();
+        const logo = getComputedStyle(document.getElementById('entry-title')).backgroundImage;
+        const scene = getComputedStyle(document.getElementById('entry-view'), '::before').backgroundImage;
+        return {
+          fits: document.documentElement.scrollWidth <= innerWidth && panel.left >= 0 && panel.right <= innerWidth,
+          unobstructed: choice.bottom <= panel.top || choice.right <= panel.left, logo, scene,
+          joinBottom: document.getElementById('join-room').getBoundingClientRect().bottom + scrollY,
+        };
+      });
+      assert.ok(fit.fits && fit.unobstructed, theme + ' ' + width + 'x' + height);
+      if (height >= 375 && width > height) assert.ok(fit.joinBottom <= height, 'Join is visible above the fold');
+      assert.ok(fit.logo.includes(theme === 'noir' ? '/calligraphy.webp' : '/wordmark.webp'));
+      assert.ok(fit.scene.includes(theme === 'noir' ? '/rainhouse.webp' : '/moonlit.webp'));
+    }
+  }
+  await visitor.reload();
+  await visitor.getByTestId('nickname').waitFor();
+  assert.equal(await root.getAttribute('data-art'), 'noir');
+  await enter(visitor, '守灯人');
+  await visitor.getByTestId('room-menu-toggle').click();
+  assert.equal(await visitor.locator('#room-art [data-art-choice=noir]').getAttribute('aria-pressed'), 'true');
+  await visitor.locator('#room-art [data-art-choice=chibi]').click();
+  assert.equal(await root.getAttribute('data-art'), 'chibi');
+  assert.equal(await visitor.locator('#entry-view [data-art-choice=chibi]').getAttribute('aria-pressed'), 'true');
+  await visitor.keyboard.press('Escape');
+  assert.equal(await visitor.locator('#lobby-seats .portrait[data-face]').count(), 1);
+  await visitor.reload();
+  await visitor.locator('#lobby-seats .portrait[data-face]').waitFor();
+  assert.equal(await root.getAttribute('data-art'), 'chibi');
 });

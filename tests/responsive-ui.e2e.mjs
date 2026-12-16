@@ -715,3 +715,90 @@ test('dragging a drawn board only selects a legal preview, and local zoom never 
   assert.deepEqual([latest.x, latest.y], [+target.x, +target.y]);
   assert.equal(placed.setup.placements.length, 2);
 });
+
+test('art changes keep the same map, drafts and private information without sending an action', { timeout: 60000 }, async t => {
+  const { people, prepare, act, snapshot, open } = await session(t, 5);
+  await prepare();
+  const [, first, second] = people;
+  await act(first, 'silent_reveal', { index: 1 });
+  const page = await open(first, { width: 1440, height: 900 });
+  const other = await open(second);
+  const posts = [];
+  page.on('request', request => { if (request.method() === 'POST') posts.push(new URL(request.url()).pathname); });
+  const before = await snapshot(first);
+  assert.equal(await page.locator('#party-strip .portrait').count(), 5);
+  assert.equal(await page.locator('#party-strip .portrait.current').getAttribute('data-face'), '2');
+  await page.locator('#party-strip').click();
+  await page.locator('#table-seats').waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '放大地图' }).click();
+  await page.locator('a[href="#action-peek"]').click();
+  await page.getByTestId('peek-use-night-vision').uncheck();
+  const mapState = () => page.evaluate(() => {
+    const viewport = document.getElementById('board-viewport');
+    const board = document.getElementById('tile-board');
+    return {
+      size: board.style.getPropertyValue('--tile-size'),
+      scroll: [viewport.scrollLeft, viewport.scrollTop],
+      tiles: [...board.querySelectorAll('.furniture')].map(image => [
+        image.getAttribute('x'), image.getAttribute('y'), image.parentNode.getAttribute('transform'),
+      ]),
+      targets: [...board.querySelectorAll('.available-corner')].map(corner => corner.dataset.cornerId),
+    };
+  });
+  const original = await mapState();
+  assert.ok(original.size && original.tiles.length && original.targets.length === 3);
+  async function switchArt(theme) {
+    await page.getByTestId('room-menu-toggle').click();
+    await page.locator('#room-art [data-art-choice=' + theme + ']').click();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('html').getAttribute('data-art'), theme);
+    assert.equal(await page.locator('#room-art [data-art-choice=' + theme + ']').getAttribute('aria-pressed'), 'true');
+  }
+  for (const theme of ['noir', 'chibi']) {
+    await switchArt(theme);
+    assert.deepEqual(await mapState(), original);
+    const atlas = theme === 'noir' ? '/manor.webp' : '/playrooms.webp';
+    assert.deepEqual(await page.locator('#tile-board .furniture').evaluateAll(images =>
+      [...new Set(images.map(image => image.getAttribute('href')))]), [atlas]);
+    assert.equal(await page.getByTestId('peek-use-night-vision').isChecked(), false);
+    assert.equal(await page.locator('a[href="#action-peek"]').getAttribute('aria-current'), 'true');
+    const ratio = await page.locator('.action-category-nav [aria-current=true]').evaluate(button => {
+      const luminance = color => color.match(/\d+/g).slice(0, 3).map(Number).reduce((sum, value, i) => {
+        const channel = value / 255;
+        const linear = channel < .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+        return sum + linear * [.2126, .7152, .0722][i];
+      }, 0);
+      const style = getComputedStyle(button);
+      const fg = luminance(style.color), bg = luminance(style.backgroundColor);
+      return (Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05);
+    });
+    assert.ok(ratio >= 4.5, theme + ' selected action contrast: ' + ratio);
+    assert.equal(await other.locator('html').getAttribute('data-art'), 'chibi');
+    assert.equal(await other.locator('.available-corner, .available-room, .route-door').count(), 0);
+    assert.equal(await page.getByTestId('hako-location').count(), 0);
+  }
+  await nav(page, 'inventory');
+  const item = page.locator('[data-item-id=night_vision] .item-stamp.equipment').first();
+  assert.match(await item.evaluate(el => getComputedStyle(el).backgroundImage), /gear\.webp/);
+  await switchArt('noir');
+  assert.match(await item.evaluate(el => getComputedStyle(el).backgroundImage), /evidence\.webp/);
+  await page.evaluate(async () => {
+    for (const name of ['wordmark', 'moonlit', 'companions', 'playrooms', 'garden', 'charms', 'gear',
+      'calligraphy', 'rainhouse', 'witnesses', 'manor', 'desk', 'evidence']) {
+      const image = new Image();
+      image.src = '/' + name + '.webp';
+      await image.decode();
+    }
+  });
+  assert.deepEqual(posts, []);
+  assert.deepEqual(await snapshot(first), before);
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.reload();
+  await page.locator('#tile-board .furniture').first().waitFor({ state: 'attached' });
+  assert.equal(await page.locator('#tile-board .furniture').first().getAttribute('href'), '/manor.webp');
+  await page.locator('a[href="#action-peek"]').tap();
+  await page.locator('.corner-location[data-corner-id="bathroom_washer"]').tap();
+  assert.match(await page.getByTestId('map-context').innerText(), /确认窥探此角落/);
+  assert.equal((await snapshot(first)).version, before.version);
+});

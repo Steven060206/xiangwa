@@ -129,11 +129,11 @@ export function createTileSvg(tileId, rotation = 0, extraCorners = [], players =
   const angle = rotation * 90;
   const group = el('g', { transform: `rotate(${angle} 50 50)` });
   group.append(el('rect', { x: .8, y: .8, width: 98.4, height: 98.4, fill: '#e6dbc3' }));
+  group.append(furnish(tileId));
   for (const room of tile.rooms) {
     group.append(el('polygon', { points: room.shape.map(p => p.join(',')).join(' '), class: `room-shape${room.haunted ? ' haunted-room' : ''}`,
       'data-room-id': getLogicalRoomId(room.id), role: 'button', tabindex: '0', 'aria-label': `选择${tile.name}` }));
   }
-  group.append(furnish(tileId));
   group.append(el('rect', { x: .8, y: .8, width: 98.4, height: 98.4, class: 'tile-outline' }));
   for (const [direction] of Object.entries(tile.doors)) {
     const rotate = { N: 0, E: 90, S: 180, W: 270 }[direction];
@@ -179,7 +179,7 @@ export function createTileSvg(tileId, rotation = 0, extraCorners = [], players =
       if (corner.id.startsWith('suitcase:')) mark.setAttribute('data-testid', 'suitcase-corner');
       mark.append(el('title', {}, cornerName(corner.id)));
       mark.append(el('rect', { x: -18, y: -18, width: 36, height: 36, fill: 'transparent', class: 'corner-hit-area' }));
-      mark.append(el('rect', { x: -7, y: -7, width: 14, height: 14, rx: 1, class: 'corner-mark' }));
+      mark.append(el('rect', { x: -7, y: -7, width: 14, height: 14, rx: 4, class: 'corner-mark' }));
       const review = contents.review?.find(value => value.id === corner.id);
       const publicCorner = contents.cornerState?.find(value => value.id === corner.id);
       const faceUp = !review && publicCorner?.faceUp && publicCorner.token?.type === 'empty_box';

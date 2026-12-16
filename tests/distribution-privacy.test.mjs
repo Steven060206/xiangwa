@@ -46,7 +46,7 @@ test('published text uses example game hosts and contains no hardcoded personal 
   // Official software dependencies, publisher attribution and standards are legitimate references.
   const official = new Set(['github.com', 'nodejs.org', 'developers.cloudflare.com', 'registry.npmmirror.com',
     'registry.npmjs.org', 'ejingar.sakura.ne.jp', 'www.w3.org']);
-  for (const path of tracked.filter(name => !name.startsWith('references/'))) {
+  for (const path of tracked.filter(name => !name.startsWith('references/') && !name.endsWith('.webp'))) {
     const text = await readFile(join(root, path), 'utf8');
     for (const [, value] of text.matchAll(/https?:\/\/([A-Za-z0-9.-]+)/g)) {
       const host = value.toLowerCase();
@@ -119,5 +119,27 @@ test('advanced deployment tools require the deployer to choose a runtime directo
     const [code] = await once(child, 'close');
     assert.notEqual(code, 0, output);
     assert.match(output, /Specify your own runtime directory/);
+  }
+});
+
+test('game illustration atlases contain only WebP pixels and optional alpha, without metadata', async () => {
+  const paths = tracked.filter(path => path.endsWith('.webp'));
+  assert.ok(paths.length > 0);
+  for (const path of paths) {
+    const data = await readFile(join(root, path));
+    assert.equal(data.toString('ascii', 0, 4), 'RIFF', path);
+    assert.equal(data.toString('ascii', 8, 12), 'WEBP', path);
+    assert.equal(data.readUInt32LE(4) + 8, data.length, path);
+    let offset = 12;
+    let imageChunks = 0;
+    while (offset < data.length) {
+      const kind = data.toString('latin1', offset, offset + 4);
+      assert.ok(['VP8X', 'ALPH', 'VP8 ', 'VP8L'].includes(kind), path + ': unexpected ' + kind + ' metadata');
+      if (kind === 'VP8 ' || kind === 'VP8L') imageChunks++;
+      const size = data.readUInt32LE(offset + 4);
+      offset += 8 + size + size % 2;
+    }
+    assert.equal(offset, data.length, path);
+    assert.equal(imageChunks, 1, path);
   }
 });
