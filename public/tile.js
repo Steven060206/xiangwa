@@ -1,4 +1,5 @@
 import { getTile, MAP_TILES, getLogicalRoomId } from '/shared/maps.mjs';
+import { furnish } from './art.js';
 
 const rooms = MAP_TILES.flatMap(tile => tile.rooms);
 const corners = rooms.flatMap(room => room.corners.map(corner => ({ ...corner, room })));
@@ -132,10 +133,11 @@ export function createTileSvg(tileId, rotation = 0, extraCorners = [], players =
     group.append(el('polygon', { points: room.shape.map(p => p.join(',')).join(' '), class: `room-shape${room.haunted ? ' haunted-room' : ''}`,
       'data-room-id': getLogicalRoomId(room.id), role: 'button', tabindex: '0', 'aria-label': `选择${tile.name}` }));
   }
+  group.append(furnish(tileId));
   group.append(el('rect', { x: .8, y: .8, width: 98.4, height: 98.4, class: 'tile-outline' }));
   for (const [direction] of Object.entries(tile.doors)) {
     const rotate = { N: 0, E: 90, S: 180, W: 270 }[direction];
-    const door = el('g', { transform: `rotate(${rotate} 50 50)` });
+    const door = el('g', { transform: `rotate(${rotate} 50 50)`, 'data-door': (rotate / 90 + rotation) % 4 });
     door.append(el('path', { d: 'M44 .8H56', class: 'door-cut' }));
     door.append(el('path', { d: 'M44 1V5M56 1V5M44 3H56', class: 'door-mark' }));
     group.append(door);
@@ -213,7 +215,9 @@ export function createTileSvg(tileId, rotation = 0, extraCorners = [], players =
       'aria-label': label, 'data-testid': 'map-player-marker' });
     if (player.cornerId) marker.setAttribute('data-corner-id', player.cornerId);
     marker.append(el('title', {}, label));
+    marker.append(el('ellipse', { class: 'piece-shadow', cx: 0, cy: 3, rx: 5.8, ry: 4.4 }));
     marker.append(el('circle', { r: 5.4 }));
+    marker.append(el('path', { class: 'piece-shine', d: 'M-3.6-2.4Q0-6 3.6-2.4' }));
     marker.append(el('text', { x: 0, y: .4, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, String(player.seat + 1)));
     svg.append(marker);
   };

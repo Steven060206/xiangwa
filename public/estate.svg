@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="540" viewBox="0 0 840 540" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#182c2c"/><stop offset=".54" stop-color="#586455"/><stop offset="1" stop-color="#182a27"/>
+    </linearGradient>
+    <radialGradient id="mist"><stop stop-color="#ffcf8c" stop-opacity=".48"/><stop offset="1" stop-color="#f8ce8a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="roof" x2=".1" y2="1"><stop stop-color="#39433a"/><stop offset="1" stop-color="#132624"/></linearGradient>
+    <linearGradient id="path" x2="0" y2="1"><stop stop-color="#be9460"/><stop offset="1" stop-color="#1f322d"/></linearGradient>
+    <pattern id="tiles" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="skewX(-25)">
+      <path d="M1 0v8m2-8v8" stroke="#b5ab82" stroke-opacity=".32" stroke-width="1"/>
+    </pattern>
+    <pattern id="lattice" width="14" height="19" patternUnits="userSpaceOnUse">
+      <rect width="14" height="19" fill="#c9884d"/><path d="M0 0H14V19H0Z M7 0v19M0 9.5h14" stroke="#332c22" stroke-width="2"/>
+    </pattern>
+    <g id="eave">
+      <path id="slope" d="M-189-10Q-148 9-97-61L-91-65H91L97-61Q148 9 189-10Q160 2 131 4H-131Q-160 2-189-10Z" fill="url(#roof)"/>
+      <path d="M-189-10Q-148 9-97-61L-91-65H91L97-61Q148 9 189-10Q160 2 131 4H-131Q-160 2-189-10Z" fill="url(#tiles)"/>
+      <path d="M-191-14Q-177 1-130 2H130Q177 1 191-14M-103-73Q-103-63-88-63H88Q103-63 103-73" stroke="#af9664" stroke-width="3"/>
+      <path d="M-186-9Q-163 10-111 11H111Q163 10 186-9L181 2Q161 19 99 19H-99Q-161 19-181 2Z" fill="#132422"/>
+      <path d="M-150 9Q-131 14-102 14H102Q131 14 150 9" stroke="#bb8549" stroke-dasharray="3 5" stroke-width="3"/>
+      <path d="M-91-63H91M-97-59H97" stroke="#142422" stroke-width="3"/>
+    </g>
+    <g id="wing">
+      <path d="M-140 0H140V98H-140Z" fill="#27342d"/>
+      <path d="M-131 23H131V82H-131Z" fill="#122421"/>
+      <path d="M-122 26h46v51h-46zM-67 26h46v51h-46zM21 26h46v51H21zM76 26h46v51H76z" fill="url(#lattice)" opacity=".65"/>
+      <path d="M-134 10V90M-71 10V90M-16 10V90M16 10V90M71 10V90M134 10V90" stroke="#101d1c" stroke-width="8"/>
+      <path d="M-145 87H145M-145 95H145M-145 20H145" stroke="#866541" stroke-width="2"/>
+      <use href="#eave"/>
+    </g>
+    <g id="lantern">
+      <ellipse rx="38" ry="45" fill="url(#mist)"/>
+      <path d="M0-34v22M0 9v21" stroke="#d09b56" stroke-width="1.5"/>
+      <path d="M-4 13h8l-1 8H-3Z" fill="#ba532b"/>
+      <rect x="-10" y="-12" width="20" height="25" rx="8" fill="#d86432"/>
+      <ellipse rx="6" ry="12" fill="#efa04b"/>
+      <path d="M-6-13H6M-6 13H6" stroke="#241d13" stroke-width="4"/>
+      <path d="M-9-6H9M-9 6H9" stroke="#ffd482" stroke-width="1.5"/>
+    </g>
+    <g id="pine" fill="#112320">
+      <path d="M0 0L-5-39-16-75-19-102-15-133-20-97-27-110-50-128-30-108-22-91-20-68-36-85-56-91-36-82-16-59-9-30-7 0ZM-10-35L6-64 8-94 11-68 36-90 17-67 4-55Z"/>
+      <path d="M-83-126L-59-137-54-133-50-140-28-134-27-126-14-118-39-121-49-117ZM-50-148L-30-158-24-154-17-160 2-156 4-152 22-146 2-142-18-145-32-141ZM-14-97L5-109 15-106 22-114 44-108 40-104 60-99 26-96 3-93ZM-87-87L-66-99-58-96-50-100-27-92-19-87-48-86-62-82ZM4-61L27-76 48-72 62-62 32-64 24-59Z"/>
+    </g>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="3" stitchTiles="stitch"/></filter>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h840v540H0z"/>
+  <circle cx="584" cy="168" r="220" fill="url(#mist)"/>
+  <circle cx="584" cy="168" r="83" fill="#edd6a1"/>
+  <path d="M378 137h197l-140 5H291zM518 181l254-7-98 8zM544 197l198-3 50 4H572z" fill="#76806b" opacity=".65"/>
+  <path d="M0 185L65 106 99 140 117 129 198 210 263 153 356 241 440 151 509 232 556 215 644 264 781 130 840 161V423H0Z" fill="#3e5047"/>
+  <path d="M0 268L68 203 111 230 193 174 270 265 380 243 495 284 680 207 713 223 786 177 840 199V410H0Z" fill="#303f37"/>
+  <path d="M0 242l268 18-100 6L0 256zM545 270l295-29v13l-198 13z" fill="#a59a74" opacity=".22"/>
+  <g stroke="#172724" stroke-width="2.8">
+    <path d="M422 109q10-1 15 6 2-9 16-12 M461 120q7 0 10 5 3-6 12-7 M368 125q6-1 9 5 3-6 10-8"/>
+  </g>
+  <g opacity=".7">
+    <use href="#pine" transform="translate(122 364) scale(1.34)"/><use href="#pine" transform="translate(733 364) scale(-1.26 1.26)"/>
+  </g>
+  <use href="#wing" transform="translate(411 231) scale(.95 1)"/>
+  <path d="M301 268v-7h49v7zM396 195l15-29 15 29" fill="#14231f"/>
+  <use href="#wing" transform="translate(200 345) scale(.85 .81)"/>
+  <use href="#wing" transform="translate(631 345) scale(.85 .81)"/>
+  <use href="#wing" transform="translate(412 295) scale(1.37 1.42)"/>
+  <path d="M349 334h126v99H349z" fill="#101c1b"/><path d="M360 352h103v77H360z" fill="#6b4130"/>
+  <path d="M368 356h37v70h-37zM419 356h37v70h-37z" fill="#211e19"/>
+  <path d="M406 353h11v74h-11z" fill="#e7a15a"/><ellipse cx="411" cy="396" rx="40" ry="61" fill="url(#mist)"/>
+  <use href="#eave" transform="translate(412 319) scale(.56 .54)"/>
+  <g stroke="#8e6944" stroke-width="4"><path d="M340 336v96m144-96v96M354 351h117M261 326v103m303-103v103"/></g>
+  <use href="#lantern" x="328" y="361"/><use href="#lantern" x="496" y="361"/>
+  <use href="#lantern" transform="translate(181 375) scale(.66)"/><use href="#lantern" transform="translate(651 375) scale(.66)"/>
+  <path d="M0 404q120-16 291 29h244q170-52 305-22v129H0Z" fill="#142622"/>
+  <path d="M371 431H456L615 540H212Z" fill="url(#path)"/>
+  <path d="M346 435h134m-144 6h153m-164 8h176m-193 9h208m-230 12h248m-282 17h314m-377 27h425" stroke="#162925" stroke-width="5"/>
+  <path d="M378 447l-78 93m143-94 71 94M412 432v30m0 15v43" stroke="#17251e" opacity=".7" stroke-width="2"/>
+  <use href="#pine" transform="translate(113 482) scale(2.65 2.8)"/><use href="#pine" transform="translate(795 481) scale(-2.23 2.48)"/>
+  <path d="M0 431l55 15 10-7 19 20 33-4 23 13 38-4 42 26 19-5 69 55H0ZM840 400l-71 25-28 25-34-6-17 17-36 4-11 17-40 4-76 54H840Z" fill="#0b1d1a"/>
+  <path filter="url(#grain)" d="M0 0h840v540H0z" opacity=".13"/>
+</svg>

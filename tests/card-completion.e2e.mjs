@@ -139,7 +139,8 @@ async function game(t, fixtureOptions, items = ['smartphone', 'deduction', 'walk
     page.on('pageerror', error => errors.push(error.message));
     pages.push(page);
     await page.goto(`${base}/?room=${people[index].roomCode}`);
-    await page.getByTestId('room-code-display').waitFor();
+    await page.getByTestId('current-task').waitFor();
+    assert.equal(await page.getByTestId('room-code-display').textContent(), people[index].roomCode);
   }
   await sync((await snapshot()).version);
   async function restart() {
@@ -152,7 +153,7 @@ async function game(t, fixtureOptions, items = ['smartphone', 'deduction', 'walk
     server.listen(port, '127.0.0.1');
     await once(server, 'listening');
     await Promise.all(pages.map(page => page.reload()));
-    await Promise.all(pages.map(page => page.getByTestId('room-code-display').waitFor()));
+    await Promise.all(pages.map(page => page.getByTestId('current-task').waitFor()));
     await sync(before[0].version);
     for (let index = 0; index < people.length; index++) assert.deepEqual((await snapshot(people[index])).round, before[index].round);
   }
@@ -243,6 +244,7 @@ test('NO8 browser waits until next turn, restores a pending second reveal and ke
   const [hako, first] = g.people;
   const [hp, fp] = g.pages;
   await g.click(fp, 'silent_reveal', () => fp.getByTestId('silent-card-0').click());
+  await fp.getByTestId('action-categories').getByRole('link', { name: /^道具/ }).click();
   await fp.getByTestId('active-item-select').selectOption('smartphone');
   await fp.getByTestId('active-item-target').selectOption('hand:0');
   await g.click(fp, 'use_item', () => fp.getByTestId('use-item').click());
@@ -294,6 +296,7 @@ test('bell browser rings once, blocks B/C setup while allowing A/ungraded cards 
   const nextReveal = await g.click(fp, 'silent_reveal', () => fp.getByTestId('silent-card-1').click());
   assert.equal(Object.hasOwn(nextReveal.payload, 'useBell'), false);
   assert.equal(nextReveal.state.round.noiseEffects.canUseBell, true);
+  await fp.getByTestId('action-categories').getByRole('link', { name: /^道具/ }).click();
   await fp.getByTestId('active-item-select').selectOption('shrine_bell');
   await g.click(fp, 'use_item', () => fp.getByTestId('use-item').click());
   await g.click(hp, 'resolve_visitor_action', () => hp.getByTestId('resolve-action').click());
@@ -346,6 +349,7 @@ test('bell browser still permits recalling C and activating B cards that were al
   await fp.getByTestId('silent-use-bell').check();
   await g.click(fp, 'silent_reveal', () => fp.getByTestId('silent-card-0').click());
   await g.click(fp, 'silent_reveal', () => fp.getByTestId('silent-card-1').click());
+  await fp.getByTestId('action-categories').getByRole('link', { name: /^道具/ }).click();
   await fp.getByTestId('active-item-select').selectOption('shrine_bell');
   await g.click(fp, 'use_item', () => fp.getByTestId('use-item').click());
   await g.click(hp, 'resolve_visitor_action', () => hp.getByTestId('resolve-action').click());

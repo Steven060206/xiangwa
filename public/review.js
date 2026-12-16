@@ -257,17 +257,23 @@ export function downloadReport(text) {
 }
 
 function logPanel(panel, state) {
-  const locations = element('ul', 'review-location-log');
-  locations.append(element('li', '', '开局 · ' + (openingDeals(state) || '无发牌记录')));
+  const locations = element('ol', 'review-location-log');
+  locations.dataset.testid = 'review-timeline';
+  const moment = (when, text, kind) => {
+    const row = element('li', 'moment-' + kind);
+    row.append(element('strong', '', when), document.createTextNode(' · ' + text));
+    locations.append(row);
+    return row;
+  };
+  moment('开局', openingDeals(state) || '无发牌记录', 'start');
   for (const entry of milestones(state)) {
     const record = cycleText(entry) + ' · ' + entry.text;
-    const row = element('li', '', record);
+    const row = moment(cycleText(entry), entry.text, entry.key.startsWith('death-') ? 'death' : 'discovery');
     if (entry.cornerId) row.append(mapLink(cornerName(entry.cornerId), 'review-location-' + entry.key, 'review-log-target',
       { cornerId: entry.cornerId }, '返回行动记录', record));
-    locations.append(row);
   }
-  if (state.round.notebooks?.length) locations.append(element('li', '', '公开手记 · ' + tokenNames(state.round.notebooks).join('、')));
-  locations.append(element('li', '', '结局 · ' + state.round.result.reason));
+  if (state.round.notebooks?.length) moment('公开手记', tokenNames(state.round.notebooks).join('、'), 'notes');
+  moment('结局', state.round.result.reason, 'end');
   panel.append(element('h4', '', '按回合的关键记录'), locations);
   const entries = element('ol', 'review-log-list');
   for (const [index, entry] of (state.log || []).entries()) {

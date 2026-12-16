@@ -366,6 +366,7 @@ test('ventriloquist inspection preserves the named Hako actor without revealing 
   const user = await open(people[1], true);
   const outsider = await open(people[2]);
   await act(people[1], 'silent_reveal', { index: 0 });
+  await user.getByTestId('action-categories').getByRole('link', { name: /^道具/ }).click();
   await user.getByTestId('active-item-select').selectOption('ventriloquist_doll');
   await user.getByTestId('active-item-room').selectOption('children_room');
   await click(user, 'use_item', () => user.getByTestId('use-item').click());

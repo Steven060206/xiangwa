@@ -233,6 +233,9 @@ test('second playtest shows owned items privately, preserves the safe landmark a
   assert.deepEqual(await fp.locator('#review-powers .review-deck li').allTextContents(),
     review.powers.deck.map(card => card.id === 'despair' ? card.name : `NO.${card.id} ${card.name}`));
   await tabs.getByRole('tab', { name: '行动记录' }).click();
+  const timeline = fp.getByTestId('review-timeline').locator('li');
+  assert.match(await timeline.first().innerText(), /^开局/);
+  assert.match(await timeline.last().innerText(), /^结局/);
   assert.deepEqual(await fp.locator('#review-log .review-log-list li').allTextContents(), ended.log);
   await fp.keyboard.press('Home');
   assert.equal(await tabs.getByRole('tab', { name: '盘面', selected: true }).count(), 1);

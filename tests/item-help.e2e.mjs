@@ -86,6 +86,7 @@ test('mobile random deal records show effects and update active and night-vision
   state = await act(hako, 'choose_initial_power', { powerId: state.opening.initialPowerOptions.find(card => card.canChoose !== false).id });
   await act(first, 'silent_reveal', { index: 0 });
   await nav('action');
+  await page.getByTestId('action-categories').getByRole('link', { name: /^道具/ }).click();
   await page.getByTestId('active-item-select').waitFor();
   assert.equal(await page.locator('#action-pane').getByTestId('inventory-item').count(), 0);
   assert.equal(await page.locator('#action-pane').getByTestId('initial-item').count(), 0);

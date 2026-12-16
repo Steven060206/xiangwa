@@ -1,4 +1,5 @@
 import { getLogicalRooms } from '/shared/maps.mjs';
+import { emblem, illustrateCard } from './art.js';
 import { cornerName, cornerNumber } from './tile.js';
 import { cardName, renderAbilities, renderActiveItems, renderCurrentEffects } from './abilities.js';
 import { draftScope } from './view-state.js';
@@ -259,6 +260,10 @@ function visitorControls(container, state, locked, action) {
   if (round.peekTargets?.length) categories.append(navigate(`窥探 · ${round.peekTargets.length}`, '#action-peek'));
   if (round.items?.usableItems?.length) categories.append(navigate(`道具 · ${round.items.usableItems.length}`, '#action-item'));
   if (round.weapons?.length) categories.append(navigate('讨伐', '#action-weapon'));
+  for (const link of categories.children) {
+    const category = link.hash.slice(8);
+    link.prepend(emblem(category === 'item' ? 'inventory' : category));
+  }
   section.append(categories);
   const moves = node('div', 'action-group');
   moves.id = 'action-move';
@@ -481,7 +486,9 @@ function inventory(container, state, locked, action) {
     const line = node('li');
     line.dataset.testid = 'inventory-token';
     line.dataset.tokenId = token.id;
-    line.append(node('span', '', tokenName(token)));
+    const name = node('span', 'token-title', tokenName(token));
+    name.prepend(emblem(token.type));
+    line.append(name);
     if (token.type !== 'notebook' && round.canPublishTokens && !round.publicDiscoveries?.some(entry => entry.playerId === state.you
         && entry.token.id === token.id)) {
       const publish = button('全局公开', 'publish-inventory-token', locked,
@@ -494,14 +501,17 @@ function inventory(container, state, locked, action) {
   }
   if (!belongings.tokens?.length) tokens.append(node('li', 'small-note', '尚未持有盖放标志。'));
   section.append(tokens);
+  const hand = node('div', 'visitor-hand');
   for (const item of belongings.items || []) {
     const details = node('details', 'inventory-item reference-details');
     details.id = `inventory-item-${item.id}`;
     details.dataset.testid = 'inventory-item';
     details.dataset.itemId = item.id;
     details.append(node('summary', '', `${item.name} · 查看效果`), node('p', 'item-description small-note', item.description));
-    section.append(details);
+    illustrateCard(details, item.id);
+    hand.append(details);
   }
+  if (hand.childElementCount) section.append(hand);
   const alive = round.visitors.find(visitor => visitor.id === state.you)?.status === 'alive';
   if (alive && !round.result && round.sharePartners?.length && (belongings.items?.length || belongings.tokens?.length)) {
     const share = node('details', 'possession-sharing free-actions');

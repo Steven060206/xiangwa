@@ -135,6 +135,7 @@ test('important private events appear above the game, dismiss without acting, an
   await assertHeadingInSidebar(mobile.getByTestId('inventory'), 'Inventory navigation brings its heading into the sidebar viewport');
   await mobile.getByTestId('focus-current-action').click();
   await click(mobile, 'silent_reveal', () => mobile.getByTestId('silent-card-0').click());
+  await mobile.getByTestId('action-categories').getByRole('link', { name: /^窥探/ }).click();
   await click(mobile, 'peek', () => mobile.getByTestId('peek-target').filter({ hasText: '废旧马桶内' }).click());
   await act(hako, 'resolve_visitor_action');
   await mobile.waitForFunction(() => document.getElementById('event-dialog').open);

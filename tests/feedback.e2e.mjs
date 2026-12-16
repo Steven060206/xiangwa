@@ -142,6 +142,7 @@ test('mobile feedback flow names tapped corners, explains notebooks and shares d
   assert.equal(await fp.getByTestId('inventory-token').filter({ hasText: '密码5' }).count(), 0);
   await fp.getByTestId('focus-current-action').click();
   await click(fp, 'silent_reveal', () => fp.getByTestId('silent-card-0').click());
+  await fp.getByTestId('action-categories').getByRole('link', { name: /^窥探/ }).click();
   await click(fp, 'peek', () => fp.getByTestId('peek-target').filter({ hasText: '废旧马桶内' }).click());
   await hp.getByTestId('focus-current-action').click();
   await click(hp, 'resolve_visitor_action', () => hp.getByTestId('resolve-action').click());

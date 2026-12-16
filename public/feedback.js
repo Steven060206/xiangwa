@@ -139,7 +139,8 @@ export function createFeedbackTracker({ limit = 20, locationName = id => id } = 
         if (event.kind === 'death') continue;
         const description = describeItemEvent(event, next, locationName);
         push(description.title, description.body, ['interrupted', 'ineffective'].includes(event.status) ? 'attention' : 'info', PUBLIC, true,
-          event.itemId === 'weapon' ? 'weapon' : 'item', 'action', false, event.cornerId);
+          event.itemId === 'weapon' ? 'weapon' : 'item', 'action', false, event.cornerId,
+          { noticeOnly: event.status === 'declared' || event.status === 'triggered' && event.kind !== 'item_answer' });
       }
       const deaths = added(oldRound.deathEvents, round.deathEvents);
       for (const death of deaths) {
@@ -203,12 +204,32 @@ export function createFeedbackTracker({ limit = 20, locationName = id => id } = 
       }
       const canRespond = !round.result && round.interruption?.canRespond;
       if (canRespond && !oldRound.interruption?.canRespond) push('请回应灭火器窗口', '你可以使用灭火器打断，或选择放弃；其他玩家正在等待你的回应。', 'attention', PRIVATE, true, 'event', 'action', true);
-      if (!round.result && round.pendingAction && changed(oldRound.pendingAction, round.pendingAction) && round.hako?.playerId === next.you) {
-        push('请确认访问者行动', '访问者已声明行动。请前往当前步骤，按现有时机选择打断或确认。', 'attention', PRIVATE, true, 'event', 'action', true);
+      if (!round.result && round.pendingAction && changed(oldRound.pendingAction, round.pendingAction)) {
+        if (round.hako?.playerId === next.you) {
+          push('请确认访问者行动', '访问者已声明行动。请前往当前步骤，按现有时机选择打断或确认。', 'attention', PRIVATE, true, 'event', 'action', true);
+        } else if (!events.some(event => event.noticeOnly)) {
+          const pending = round.pendingAction;
+          const name = playerName(next, pending.playerId);
+          const kind = { move: '移动', peek: '窥探', item: '使用道具' }[pending.type] || '行动';
+          push(`${name}声明${kind}`, '正在等待箱娃确认。', 'info', PUBLIC, false, 'event', 'action', false, null, { noticeOnly: true });
+        }
       }
       if (!round.result && round.silent?.turnPlayerId === next.you && round.phase === 'visitor_reveal'
           && (oldRound.silent?.turnPlayerId !== next.you || oldRound.phase !== 'visitor_reveal')) {
         push('轮到你了', '先翻开无声标志，或按规则持牌跳过。', 'attention', PRIVATE, false, 'turn');
+      }
+      if (oldRound.silent && round.silent && oldRound.silent.cycle === round.silent.cycle && !round.result) {
+        const card = round.silent.cards?.find((card, i) => card.status === 'up' && oldRound.silent.cards?.[i]?.status !== 'up');
+        if (card && Number.isInteger(card.number)) push(`翻出 ${card.number} · 累计 ${round.silent.total} / 10`,
+          '无声标志已经翻开。', 'info', PUBLIC, false, 'turn', 'action', false, null, { noticeOnly: true, revealedNumber: card.number });
+      }
+      for (const visitor of round.visitors || []) {
+        const prior = oldRound.visitors?.find(player => player.id === visitor.id);
+        if (!round.result && prior?.roomId && visitor.roomId && prior.roomId !== visitor.roomId
+            && visitor.status === 'alive' && prior.status === 'alive') {
+          push(`${playerName(next, visitor.id)}进入${roomName(next, visitor.roomId)}`, '访问者已完成移动。',
+            'info', PUBLIC, false, 'event', 'action', false, null, { noticeOnly: true });
+        }
       }
       if (round.phase === 'hako_phase' && oldRound.phase !== 'hako_phase' && !round.resolution && !round.result) {
         push(round.hako?.playerId === next.you ? '轮到箱娃行动' : '进入箱娃阶段',

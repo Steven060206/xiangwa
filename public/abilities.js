@@ -2,6 +2,7 @@ import { getLogicalRooms } from '/shared/maps.mjs';
 import { cornerName } from './tile.js';
 import { draftScope } from './view-state.js';
 import { describeItemEvent } from './feedback.js';
+import { emblem } from './art.js';
 
 const rooms = getLogicalRooms();
 const selections = new Map();
@@ -312,7 +313,9 @@ function publicPowers(container, powers) {
 function privatePowers(container, powers) {
   const section = node('section', 'exploration-section personal-powers');
   section.id = 'personal-powers';
-  section.append(node('h3', '', '我的箱娃之力'));
+  const title = node('h3', '', '我的箱娃之力');
+  title.prepend(emblem('power'));
+  section.append(title, node('p', 'section-meta', '仅你可见 · ' + (powers.hand?.length || 0) + ' 张手牌'));
   const slots = node('dl', 'inspected-tokens');
   for (const slot of powers.slots || []) {
     const row = node('div');
@@ -320,8 +323,12 @@ function privatePowers(container, powers) {
     row.dataset.slot = slot.slot;
     const card = node('dd', '', slot.card ? cardName(slot.card) : '空栏');
     if (slot.card?.description) card.append(node('p', 'small-note', slot.card.description));
-    const timing = powers.activationOptions?.find(option => option.slot === slot.slot)?.reason;
-    if (timing) card.append(node('p', 'small-note', timing));
+    const option = powers.activationOptions?.find(option => option.slot === slot.slot);
+    if (option?.canActivate) {
+      row.classList.add('power-ready');
+      card.prepend(node('span', 'power-ready-label', '可发动'));
+    } else if (option?.reason) card.append(node('p', 'small-note', option.reason));
+    if (!slot.card) row.classList.add('power-empty');
     row.append(node('dt', '', slot.slot === 0 ? '左侧能力栏' : '右侧能力栏'), card);
     slots.append(row);
   }
@@ -335,7 +342,9 @@ function privatePowers(container, powers) {
     row.dataset.testid = 'power-hand-card';
     row.dataset.powerId = card.id;
     const description = [card.description, card.ignoreThreshold ? '此牌可绕过手记数量门槛。' : card.threshold ? `公开手记门槛：${card.threshold}片。` : '', card.supported === false ? card.reason || '规则待确认，暂不可设置或发动。' : '', card.setReason].filter(Boolean).join(' ');
-    row.append(node('dt', '', cardName(card)), node('dd', '', description));
+    const name = node('dt', '', cardName(card));
+    name.prepend(emblem('power'));
+    row.append(name, node('dd', '', description));
     list.append(row);
   }
   hand.append(list.children.length ? list : node('p', 'small-note', '当前没有手牌。'));

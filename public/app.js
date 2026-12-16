@@ -9,6 +9,8 @@ import { captureView, restoreView, stepKey, resetDrafts } from './view-state.js'
 import { publicReport, downloadReport } from './review.js';
 import { createHelpUI } from './help.js';
 import { beginApplication, discardApplication, pendingApplication } from './seat-access.js';
+import { initTable, markTargets, selectCategory, setSheet } from './table.js';
+import { initMotion, animateProgress } from './motion.js';
 
 const $ = id => document.getElementById(id);
 const feedback = createFeedbackUI();
@@ -401,7 +403,13 @@ function receiveState(next) {
   const gameEnded = !state?.round?.result && next.round?.result;
   if (mapVisit && (gameEnded || state?.round?.visitors.find(player => player.id === state.you)?.status
       !== next.round?.visitors.find(player => player.id === next.you)?.status)) leaveMapVisit();
-  if (changedStep) actionCategory = '';
+  const previous = state;
+  if (changedStep || restored || switched) {
+    actionCategory = '';
+    setSheet();
+    stopDragging();
+    if (!mapVisit) mapContext?.hidePopover();
+  }
   state = next;
   if (enteredRound) {
     const self = mapPlayers(next).find(player => player.id === next.you);
@@ -430,6 +438,7 @@ function receiveState(next) {
   render();
   help.receive(next);
   feedback.receive(next);
+  if (previous && !restored && !switched && next.version > previous.version) animateProgress(previous, next);
   if (enteredRound) requestAnimationFrame(() => {
     const marker = [...$('tile-board').querySelectorAll('.map-player-marker')].find(marker => marker.dataset.playerId === state.you);
     centerMapTarget(compactScreen.matches && currentView !== 'map' ? marker : marker?.closest('.placed-tile'));
@@ -803,7 +812,8 @@ function updateCornerGuide() {
   if (!$('corner-guide')) return;
   $('corner-guide').hidden = !guideExpanded || $('corner-guide-toggle').hidden;
   $('corner-guide').classList.toggle('expanded', guideExpanded);
-  $('corner-guide-toggle').textContent = `${guideExpanded ? '收起' : '展开'}角落位置对照`;
+  $('corner-guide-toggle').textContent = guideExpanded ? '收起对照' : '角落对照';
+  $('corner-guide-toggle').setAttribute('aria-label', `${guideExpanded ? '收起' : '展开'}角落位置对照`);
   $('corner-guide-toggle').setAttribute('aria-expanded', String(guideExpanded));
   $('corner-guide-body').hidden = !guideExpanded;
 }
@@ -824,15 +834,16 @@ function centerMapTarget(target) {
     top: viewport.scrollTop + rect.top - view.top - (viewport.clientHeight - rect.height) / 2 });
 }
 
-function locateSelf() {
+function locateSelf({ keepZoom = false } = {}) {
   const player = mapPlayers(state).find(player => player.id === state.you);
   const placement = player && placementForRoom(player.roomId);
   if (!placement) return;
   activeFloor = placement.floor;
-  $('tile-board').style.removeProperty('--tile-size');
+  if (!keepZoom) $('tile-board').style.removeProperty('--tile-size');
   renderMapFloor();
   const marker = [...$('tile-board').querySelectorAll('.map-player-marker')].find(marker => marker.dataset.playerId === state.you);
-  centerMapTarget(compactScreen.matches && currentView !== 'map' ? marker : marker?.closest('.placed-tile'));
+  const tile = marker?.closest('.placed-tile');
+  centerMapTarget(tile && tile.offsetHeight <= $('board-viewport').clientHeight ? tile : marker);
 }
 
 function fitMap() {
@@ -859,7 +870,7 @@ function renderBoard() {
   const remotePreview = setup.turnPlayerId !== state.you && setup.preview?.placement?.floor === activeFloor
     ? setup.preview : null;
   const key = JSON.stringify([activeFloor, placements, targets, selected, setup.drawnTileId, rotation, extraCorners, players, announcement, remotePreview, contents]);
-  if (key === boardKey) return;
+  if (key === boardKey) { highlightMap(); return; }
   boardKey = key;
   const board = $('tile-board');
   const fragment = document.createDocumentFragment();
@@ -923,6 +934,12 @@ function renderBoard() {
   board.replaceChildren(fragment);
   renderCornerGuide(placements, extraCorners);
   paintMapSelection();
+  highlightMap();
+}
+
+function highlightMap() {
+  markTargets(actionCategory, mapVisit || state.undo?.pending || state.round?.result ||
+    !['action', 'map'].includes(currentView) || !online || pending || uncertainAction);
 }
 
 function mapAnchor(cornerId, roomId) {
@@ -1086,7 +1103,7 @@ function renderMapContext(open = false) {
     group.append(confirm);
     controls.append(group);
   }
-  if (!options.length && !review) controls.append(node('p', 'small-note', locked ? '当前无法执行游戏操作，可继续查看地图。' : selectedCorner ? '此处暂无可执行操作。可在右侧查看当前回应与结算。' : '点击房内角落可查看位置及可用操作。'));
+  if (!options.length && !review) controls.append(node('p', 'small-note', locked ? '当前无法执行游戏操作，可继续查看地图。' : selectedCorner ? '此处暂无可执行操作。可回到对局查看当前步骤。' : '点击房内角落可查看位置及可用操作。'));
   fragment.append(controls);
   mapContext.replaceChildren(fragment);
   if (open && !mapContext.matches(':popover-open')) mapContext.showPopover();
@@ -1094,14 +1111,21 @@ function renderMapContext(open = false) {
 }
 
 function positionMapContext() {
-  if (!mapContext?.matches(':popover-open')) return;
+  if (mapVisit || !mapContext?.matches(':popover-open')) return;
   const viewport = $('board-viewport').getBoundingClientRect();
   const anchor = selectedMapCorner ? document.querySelector(`#tile-board .corner-location[data-corner-id="${CSS.escape(selectedMapCorner)}"]`) : document.querySelector(`#tile-board .room-shape[data-room-id="${CSS.escape(selectedMapRoom)}"]`);
   if (!anchor && mapContext.matches(':popover-open')) { mapContext.hidePopover(); return; }
-  const point = anchor?.getBoundingClientRect() || viewport;
-  const bounds = mapContext.getBoundingClientRect();
-  mapContext.style.left = `${Math.max(8, Math.min(innerWidth - bounds.width - 8, point.right + 8))}px`;
-  mapContext.style.top = `${Math.max(8, Math.min(innerHeight - bounds.height - 8, point.top))}px`;
+  const pane = document.querySelector('.setup-sidebar').getBoundingClientRect();
+  const dock = currentView === 'action' && pane.width && pane.height > 110;
+  const area = dock ? pane : viewport;
+  const width = Math.min(420, area.width - 8);
+  mapContext.style.width = width + 'px';
+  mapContext.style.maxHeight = Math.max(100, Math.min(420, area.height * (dock ? 1 : .52)) - 8) + 'px';
+  const height = mapContext.getBoundingClientRect().height;
+  const point = anchor.getBoundingClientRect();
+  const right = !dock && point.left < area.left + area.width / 2;
+  mapContext.style.left = (right ? area.right - width - 4 : area.left + 4) + 'px';
+  mapContext.style.top = (dock || point.top > area.top + area.height / 2 ? area.top + 4 : area.bottom - height - 4) + 'px';
 }
 window.addEventListener('resize', positionMapContext);
 window.addEventListener('scroll', positionMapContext, { passive: true });
@@ -1134,6 +1158,7 @@ function renderMapVisit() {
   ensureMapContext();
   if (mapContext.hasAttribute('popover')) {
     mapContext.removeAttribute('popover');
+    mapContext.removeAttribute('style');
     mapContext.classList.add('map-history-context');
     $('board-viewport').after(mapContext);
   }
@@ -1296,7 +1321,8 @@ function renderSetup() {
     }
   }
   $('drawn-name').textContent = complete ? '地图已拼好' : drawn ? drawn.name : `还有 ${setup.remaining} 块待抽取`;
-  $('action-instruction').textContent = complete ? '下一步配置角落标志。' : mine ? drawn ? '虚线位置可摆放，预览后确认。' : '每次抽一块，由你决定摆在哪里。' : drawn ? `等待${turnPlayer?.name || '访问者'}选定位置。` : '按访问者顺序，依次抽板拼接。';
+  $('drawn-preview').classList.toggle('draggable', !!drawn && !locked);
+  $('action-instruction').textContent = complete ? '下一步配置角落标志。' : mine ? drawn ? '拖到虚线位置或点选，预览后确认。' : '每次抽一块，由你决定摆在哪里。' : drawn ? `等待${turnPlayer?.name || '访问者'}选定位置。` : '按访问者顺序，依次抽板拼接。';
   $('draw-tile').hidden = Boolean(drawn) || complete;
   $('draw-tile').disabled = locked;
   $('rotate-tile').hidden = !drawn || !mine || complete;
@@ -1402,8 +1428,13 @@ function renderGameStatus() {
   $('turn-owner').hidden = !visitorTurn || visitorTurn === task.actor || !name;
   $('stage-name').textContent = round ? round.result ? '终局' : round.phase === 'hako_phase' ? '箱娃阶段' : '探索' : state.opening ? '开局配置' : state.draft ? '发牌' : '拼图';
   $('noise-count').hidden = !round?.silent || Boolean(round.result);
-  if (round?.silent) $('noise-count').textContent = `无声累计 ${round.silent.total} / 10`;
+  if (round?.silent) {
+    $('noise-count').textContent = `无声累计 ${round.silent.total} / 10`;
+    $('noise-count').style.setProperty('--progress', Math.min(100, round.silent.total * 10) + '%');
+    $('noise-count').classList.toggle('overflow', round.silent.total > 10);
+  }
   $('game-status').classList.toggle('needs-attention', Boolean(task.mine && online));
+  $('setup-view').classList.toggle('needs-response', !!(task.mine && online && (round?.pendingAction || round?.resolution || round?.interruption || task.target?.startsWith('[data-'))));
   $('focus-current-action').hidden = !task.target || (currentView === 'action' && !task.mine && !round?.result);
   $('focus-current-action').classList.toggle('keyboard-shortcut', currentView === 'action');
   $('focus-current-action').textContent = round?.result ? '查看复盘' : task.mine ? '前往处理' : '返回对局';
@@ -1473,14 +1504,23 @@ function navigateGame(view, target, firstControl = false) {
   const sidebar = document.querySelector('.setup-sidebar');
   if (currentView !== 'map') viewScroll.set(currentView, sidebar.scrollTop);
   currentView = view === 'review' ? 'action' : view;
-  if (currentView === 'action' && target?.startsWith('#action-')) actionCategory = target.slice(8);
+  const category = currentView === 'action' && target?.startsWith('#action-');
+  if (category) {
+    actionCategory = selectCategory(target.slice(8));
+    if ($('setup-view').dataset.sheet === 'small') setSheet();
+  }
   showPane();
+  highlightMap();
   if (currentView === 'map') $('map-focus').textContent = '返回操作';
   renderGameStatus();
   document.dispatchEvent(new CustomEvent('game-view-change', { detail: { view: currentView } }));
   if (currentView === 'map') return;
   if (view === 'review') target ||= '.game-result';
-  if (target) focusGameSection(target, firstControl);
+  if (category) {
+    sidebar.scrollTop = 0;
+    if (['move', 'peek', 'weapon'].includes(actionCategory)) locateSelf({ keepZoom: true });
+  }
+  else if (target) focusGameSection(target, firstControl);
   else sidebar.scrollTop = viewScroll.get(currentView) || 0;
 }
 
@@ -1506,6 +1546,7 @@ function render() {
   $('room-mode-label').textContent = `${state.playerCount === 5 ? '五人' : '四人'}联机 · 无声模式`;
   const lobby = state.phase === 'lobby' || state.phase === 'hako_selection';
   $('room-view').classList.toggle('in-game', !lobby);
+  updateShareLocation();
   $('lobby-view').hidden = !lobby;
   $('setup-view').hidden = lobby;
   const phaseName = state.phase === 'lobby' ? '等待入席' : state.phase === 'hako_selection' ? '抢选箱娃' : state.round ? state.round.result ? '本局结束' : state.round.mode === 'exploration' ? '旧宅探索' : '基础回合' : state.opening ? '开局准备' : state.draft ? '随机分发技能' : state.phase === 'map_ready' ? '地图已拼好' : '地图拼接';
@@ -1518,6 +1559,7 @@ function render() {
   }
   else {
     renderGamePanels({ state, pending: pending || !!uncertainAction, online, action });
+    actionCategory = selectCategory(actionCategory);
     renderSetup();
     renderSeats($('setup-seats'), true);
     $('activity-log').replaceChildren(...state.log.slice(-8).map(message => node('li', '', typeof message === 'string' ? message : message.message || message.text || '房间状态已更新')));
@@ -1684,6 +1726,16 @@ for (const [id, label, handler] of [['locate-self', '定位自己', locateSelf],
   button.addEventListener('click', handler);
   document.querySelector('.map-toolbar-actions').prepend(button);
 }
+const share = document.querySelector('.room-identity');
+const compactHeader = matchMedia('(max-width: 720px), (max-height: 600px) and (max-width: 950px)');
+function updateShareLocation() {
+  const compact = compactHeader.matches && $('room-view').classList.contains('in-game');
+  if (compact && share.parentElement !== $('room-share')) $('room-share').append(share);
+  else if (!compact && share.parentElement === $('room-share')) document.querySelector('.room-tools').before(share);
+}
+compactHeader.addEventListener('change', updateShareLocation);
+const stopDragging = initTable(() => state && canPlace() && state.setup.drawnTileId);
+initMotion();
 for (const element of document.querySelectorAll('#floor-tabs button, #focus-current-action, #focus-inventory, #map-focus')) element.dataset.uiControl = '';
 $('event-history-toggle').firstChild.textContent = '事件 ';
 

@@ -134,7 +134,11 @@ test('five independent browsers choose five-player mode and complete opening plu
   state = await act(host, 'choose_initial_power', () => host.getByTestId('confirm-initial-power').click());
   assert.equal(state.round.visitors.length, 4);
   await fifth.reload();
+  await fifth.getByTestId('current-task').waitFor();
+  await fifth.getByTestId('room-menu-toggle').click();
   await fifth.getByTestId('room-code-display').waitFor();
+  assert.equal(await fifth.getByTestId('room-code-display').innerText(), identities[4].roomCode);
+  await fifth.keyboard.press('Escape');
   await fifth.waitForFunction(() => window.__fiveState?.round && document.getElementById('connection-state').textContent === '已连接');
   assert.equal(await fifth.locator('#room-mode-label').innerText(), '五人联机 · 无声模式');
   assert.equal(await fifth.locator('.map-player-marker.seat-color-4 text').textContent(), '5');

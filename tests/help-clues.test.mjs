@@ -6,6 +6,7 @@ import { createFeedbackTracker } from '../public/feedback.js';
 
 // Node resolves the browser's /shared route as a disk root; keep the real map module in this harness.
 const tileSource = (await readFile(new URL('../public/tile.js', import.meta.url), 'utf8'))
+  .replace("'./art.js'", JSON.stringify(new URL('../public/art.js', import.meta.url).href))
   .replace("'/shared/maps.mjs'", JSON.stringify(new URL('../src/maps.mjs', import.meta.url).href));
 const feedbackSource = (await readFile(new URL('../public/feedback-view.js', import.meta.url), 'utf8'))
   .replace("'./tile.js'", JSON.stringify(`data:text/javascript;base64,${Buffer.from(tileSource).toString('base64')}`))

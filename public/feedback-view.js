@@ -270,10 +270,18 @@ export function createFeedbackUI() {
   function toast(events) {
     clearTimeout(toastTimer);
     const element = $('event-toast');
-    const summary = events.slice(0, 2).map(event => `${event.title}（${event.privateLabel}）`).join('；');
-    element.textContent = `${summary}${events.length > 2 ? `，另有${events.length - 2}条` : ''}。可在事件中回看。`;
+    const summary = events.slice(0, 2).map(event => event.title + (event.privateLabel === '全员可见' ? '' : `（${event.privateLabel}）`)).join(' · ');
+    element.textContent = summary + (events.length > 2 ? `，另有${events.length - 2}条` : '');
+    const revealed = events.find(event => Number.isInteger(event.revealedNumber));
+    if (revealed) {
+      const face = document.createElement('span');
+      face.className = 'revealed-number';
+      face.setAttribute('aria-hidden', 'true');
+      face.textContent = String(revealed.revealedNumber);
+      element.prepend(face);
+    }
     element.hidden = false;
-    toastTimer = setTimeout(() => { element.hidden = true; }, 5500);
+    toastTimer = setTimeout(() => { element.hidden = true; }, 2600);
   }
   dialog.addEventListener('click', event => {
     if (event.target !== dialog) return;
@@ -328,11 +336,20 @@ export function createFeedbackUI() {
         hideDiscovery();
       }
       const recentIds = new Set(tracker.items().map(event => event.id));
+      for (const event of events) if (event.noticeOnly) tracker.dismiss(event.id);
       queue = queue.filter(event => recentIds.has(event.id));
       history();
       const discovery = events.find(event => event.banner);
       if (discovery && !bannerId) showDiscovery(discovery);
-      const highlights = events.filter(event => event.highlight);
+      // Keep a live decision in the action pane. If a card is already open, keep
+      // the shortcut to that decision in its queue. Never steal a chat draft.
+      const composing = document.activeElement?.matches?.('textarea, input[type="text"], [contenteditable="true"]');
+      const highlights = events.filter(event => {
+        if (!event.highlight || event.noticeOnly) return false;
+        if (['death', 'victory'].includes(event.symbol)) return true;
+        if (composing) return false;
+        return dialog.open || helpOpen || !event.requiresResponse || event.tone === 'success';
+      });
       queue.push(...highlights);
       // Keep the event being read stable; major changes and responses come next.
       const priority = event => event.symbol === 'victory' ? 4 : event.symbol === 'death' ? 3 : event.requiresResponse ? 2 : 1;
@@ -342,7 +359,7 @@ export function createFeedbackUI() {
       }
       if (highlights.length && !helpOpen && !dialog.open) show(queue.shift());
       else queueControls();
-      const ordinary = events.filter(event => !event.highlight && !event.banner);
+      const ordinary = events.filter(event => !highlights.includes(event) && !event.banner);
       if (ordinary.length) toast(ordinary);
     },
     clear() {

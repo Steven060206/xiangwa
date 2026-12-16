@@ -39,15 +39,16 @@ export function renderClueSummary(state) {
   const section = node('details', 'private-clue-summary');
   section.id = 'private-clue-summary';
   section.dataset.testid = 'private-clue-summary';
-  section.append(node('summary', '', '线索摘要 · 仅你可见'));
+  section.append(node('summary', '', '调查手记 · 线索摘要 · 仅你可见'));
   section.append(node('p', 'small-note', '公开发现记录的是当时内容，不代表物品现在的位置。'));
   const entries = clueSummary(state);
   if (!entries.length) section.append(node('p', 'small-note', '当前没有可整理的密码或讨伐线索。'));
   for (const entry of entries) {
     const row = node('div', 'clue-summary-entry');
     row.dataset.clueId = entry.id;
-    row.append(node('h4', '', entry.title), node('p', 'small-note', entry.effect),
-      node('p', 'clue-sources small-note', entry.sources.join('；')));
+    const sources = node('div', 'clue-sources small-note');
+    for (const source of entry.sources) sources.append(node('span', source.includes('仅你') ? 'private-source' : 'public-source', source));
+    row.append(node('h4', '', entry.title), node('p', 'small-note', entry.effect), sources);
     section.append(row);
   }
   return section;

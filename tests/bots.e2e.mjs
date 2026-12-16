@@ -300,6 +300,7 @@ test('a polling human visitor plays with a bot Hako and recovers the same seat a
   state = await awaitHumanAction(session, page);
   assertVisitorPrivacy(state);
   assert.ok(state.round.inventory.items.some(item => item.id === 'dowsing_rod'));
+  await page.getByTestId('action-categories').getByRole('link', { name: /^道具/ }).click();
   await page.getByTestId('active-item-select').selectOption('dowsing_rod');
   await act(page, 'use_item', () => page.getByTestId('use-item').click());
   state = await waitState(page, playerId => window.__hakoTestState?.round?.items.events.some(event =>
@@ -325,7 +326,8 @@ test('a polling human visitor plays with a bot Hako and recovers the same seat a
   const beforeClose = await session.state();
   await page.close();
   page = await session.openPage(`${session.base}/?room=${identity.roomCode}&sync=poll`);
-  await page.getByTestId('room-code-display').waitFor();
+  await page.getByTestId('current-task').waitFor();
+  assert.equal(await page.getByTestId('room-code-display').textContent(), identity.roomCode);
   await page.waitForFunction(() => document.getElementById('connection-state').textContent === '已连接');
   state = await current(page);
   assert.equal(state.you, identity.playerId);

@@ -175,7 +175,15 @@ test('five-player random deals and responsive exploration keep actions and the m
     assert.equal(geometry.fits, true, `${viewport.width}×${viewport.height} has no horizontal overflow`);
     assert.ok(geometry.top >= 0 && geometry.bottom <= geometry.height,
       `${viewport.width}×${viewport.height} shows the current action categories on screen: ${JSON.stringify(geometry)}`);
+    await page.getByTestId('room-menu-toggle').click();
+    const menu = page.locator('#room-menu');
+    assert.equal(await menu.getByTestId('room-code-display').innerText(), first.roomCode);
+    assert.ok(await menu.locator('#copy-invite').isVisible(), 'The invite link stays available on landscape phones');
+    await page.keyboard.press('Escape');
   }
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.locator('.room-header #copy-invite').waitFor();
+  assert.equal(await page.locator('.room-header #room-code-display').innerText(), first.roomCode);
 });
 
 test('a five-seat waiting player can read the board and respond to a gift without losing their chat draft', { timeout: 90000 }, async t => {
@@ -261,6 +269,7 @@ test('slow and truncated successful actions recover through read-only state chec
     await holdTruncated;
     await route.fulfill({ status: 200, contentType: 'application/json', body: '{' });
   }, { times: 1 });
+  await mirror.getByTestId('action-categories').getByRole('link', { name: /^窥探/ }).click();
   await mirror.locator('[data-testid="peek-target"][data-corner-id="bathroom_washer"]').click();
   await mirror.waitForFunction(() => window.__responsiveState?.round.pendingAction?.cornerId === 'bathroom_washer');
   const beforeRecovery = await snapshot(first);
@@ -599,4 +608,110 @@ test('a delayed accepted action cannot replace the newer board after undo', { ti
   await mine.waitForFunction(() => document.querySelector('[data-testid="silent-card-2"]')?.disabled === false);
   assert.equal((await snapshot(first)).version, restored.version);
   assert.equal((await snapshot(first)).round.silent.cards[2].status, 'down');
+});
+
+test('table interactions keep legal choices in view, preserve privacy and leave responses in the action panel', { timeout: 60000 }, async t => {
+  const { people, prepare, open, click, snapshot, act } = await session(t, 5);
+  await prepare();
+  const [hako, first, second] = people;
+  const page = await open(first);
+  const other = await open(second, { width: 1366, height: 768 });
+  const judge = await open(hako, { width: 390, height: 844 });
+  await page.getByTestId('room-menu-toggle').click();
+  assert.equal(await page.locator('#sound-enabled').isChecked(), false);
+  await page.locator('#motion-enabled').uncheck();
+  await page.locator('#sound-enabled').check();
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await page.getByTestId('current-task').waitFor();
+  assert.ok(await page.locator('html.still-table').count());
+  assert.equal(await page.locator('#sound-enabled').isChecked(), true);
+  await page.getByTestId('room-menu-toggle').click();
+  await page.locator('#sound-enabled').uncheck();
+  await page.locator('#motion-enabled').check();
+  await page.keyboard.press('Escape');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.locator('html.still-table').waitFor();
+  assert.equal(await page.locator('#motion-enabled').isDisabled(), true);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const state = await click(page, 'silent_reveal', () => page.getByTestId('silent-card-1').click());
+  assert.equal(await page.locator('#action-peek').isVisible(), false);
+  assert.equal(await page.locator('.available-room').count(), state.round.moveTargets.length);
+  assert.equal(await page.locator('.route-door').count(), state.round.moveTargets.length * 2);
+  assert.equal(await other.locator('.available-room, .available-corner, .route-door').count(), 0);
+  assert.equal(await page.locator('#tile-board .furniture').count(), await page.locator('#tile-board .placed-tile').count());
+  const fits = () => page.evaluate(() => {
+    const rail = document.querySelector('.setup-sidebar').getBoundingClientRect();
+    const targets = [...document.querySelectorAll('#standard-actions .action-group:not([hidden]) button')];
+    return targets.length === 3 && targets.every(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.top >= rail.top && rect.bottom <= rail.bottom && rect.height >= 43;
+    });
+  });
+  assert.ok(await fits(), 'Three move options fit on the initial 375x667 screen');
+  await page.locator('a[href="#action-peek"]').click();
+  assert.ok(await fits(), 'Three peek options and the night vision choice fit without scrolling');
+  assert.equal(await page.locator('.available-corner').count(), 3);
+  assert.equal(await page.locator('.available-room').count(), 0);
+  assert.ok(await page.evaluate(() => {
+    const view = document.getElementById('board-viewport').getBoundingClientRect();
+    return [...document.querySelectorAll('.available-corner .corner-mark')].every(mark => {
+      const box = mark.getBoundingClientRect();
+      return box.top >= view.top && box.bottom <= view.bottom && box.left >= view.left && box.right <= view.right;
+    });
+  }), 'Choosing peek brings all three corner numbers on the current board into view');
+  const height = async () => (await page.locator('.setup-sidebar').boundingBox()).height;
+  const originalHeight = await height();
+  await page.locator('#sheet-handle').click();
+  assert.ok(await height() > originalHeight);
+  await page.locator('#sheet-handle').press('ArrowDown');
+  assert.ok(await height() < originalHeight);
+  await page.locator('#sheet-handle').press('Escape');
+  await page.getByTestId('peek-use-night-vision').uncheck();
+  await act(second, 'chat_send', { channelKind: 'room', roomId: 'bathroom_room', text: '等我一下' });
+  assert.equal(await page.getByTestId('peek-use-night-vision').isChecked(), false);
+  assert.equal(await page.locator('a[href="#action-peek"]').getAttribute('aria-current'), 'true');
+  await page.locator('.corner-location[data-corner-id="bathroom_washer"]').tap();
+  const panel = await page.getByTestId('map-context').boundingBox();
+  const map = await page.locator('#board-viewport').boundingBox();
+  assert.ok(panel.y >= map.y + map.height, 'The mobile confirmation sits below the map');
+  assert.ok(!(await snapshot(first)).round.pendingAction);
+  await click(page, 'peek', () => page.getByRole('button', { name: '确认窥探此角落' }).click());
+  assert.equal(await judge.locator('#event-dialog[open]').count(), 0);
+  assert.equal(await judge.getByTestId('resolve-action').isVisible(), true);
+  assert.doesNotMatch(await judge.locator('.current-response').innerText(), /洗衣机/);
+  assert.equal(await other.locator('.selected-corner, .available-corner').count(), 0);
+  await click(judge, 'resolve_visitor_action', () => judge.getByTestId('resolve-action').click());
+  await page.locator('#event-dialog[open]').waitFor();
+  assert.match(await page.getByTestId('event-title').innerText(), /密码5/);
+  assert.equal(await judge.locator('#event-dialog[open]').count(), 0);
+});
+
+test('dragging a drawn board only selects a legal preview, and local zoom never submits a placement', { timeout: 45000 }, async t => {
+  const { people, open, click, snapshot } = await session(t, 4);
+  const first = people[1];
+  const page = await open(first, { width: 1366, height: 768 });
+  const drawn = await click(page, 'draw', () => page.getByTestId('draw-tile').click());
+  await page.getByTestId('rotate-tile').click();
+  const destination = page.locator('.legal-position:not(.selected)').first();
+  const target = await destination.evaluate(node => ({ x: node.dataset.x, y: node.dataset.y }));
+  const origin = await page.locator('#drawn-preview').boundingBox();
+  const end = await destination.boundingBox();
+  await page.mouse.move(origin.x + origin.width / 2, origin.y + origin.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 12 });
+  await page.locator('.drag-image').waitFor();
+  await page.mouse.up();
+  assert.equal(await page.locator('.drag-image').count(), 0);
+  const selected = page.locator('.legal-position.selected');
+  assert.deepEqual(await selected.evaluate(node => ({ x: node.dataset.x, y: node.dataset.y })), target);
+  const old = (await selected.boundingBox()).width;
+  await page.getByRole('button', { name: '放大地图' }).click();
+  assert.ok((await selected.boundingBox()).width > old);
+  await page.getByRole('button', { name: '缩小地图' }).click();
+  assert.equal((await snapshot(first)).version, drawn.version);
+  const placed = await click(page, 'place', () => page.getByTestId('confirm-placement').click());
+  const latest = placed.setup.placements.at(-1);
+  assert.deepEqual([latest.x, latest.y], [+target.x, +target.y]);
+  assert.equal(placed.setup.placements.length, 2);
 });

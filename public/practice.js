@@ -1,4 +1,5 @@
 import { getLogicalRooms } from '/shared/maps.mjs';
+import { illustrateCard } from './art.js';
 import { cornerName } from './tile.js';
 import { cardName } from './abilities.js';
 import { renderExploration, explorationDescription, explorationSeatStatus } from './exploration.js';
@@ -261,6 +262,7 @@ function dealtSkill(choice, own) {
   details.dataset.itemId = choice.itemId;
   if (own) details.dataset.testid = 'inventory-item';
   details.append(node('summary', '', `${name} · 查看效果`), node('p', 'item-description', choice.itemDescription));
+  if (own) illustrateCard(details, choice.itemId);
   return details;
 }
 

@@ -5,6 +5,7 @@ import { createFeedbackTracker, describeItemEvent } from '../public/feedback.js'
 
 // Node resolves the browser's /shared route as a disk root; keep the real map module in this harness.
 const tileSource = (await readFile(new URL('../public/tile.js', import.meta.url), 'utf8'))
+  .replace("'./art.js'", JSON.stringify(new URL('../public/art.js', import.meta.url).href))
   .replace("'/shared/maps.mjs'", JSON.stringify(new URL('../src/maps.mjs', import.meta.url).href));
 const feedbackSource = (await readFile(new URL('../public/feedback-view.js', import.meta.url), 'utf8'))
   .replace("'./tile.js'", JSON.stringify(`data:text/javascript;base64,${Buffer.from(tileSource).toString('base64')}`))
@@ -743,6 +744,9 @@ test('a finished game offers review while an old task remains readable and old s
   ui.receive(initial);
   const response = nextState(initial, value => { value.round.interruption = { canRespond: true }; });
   ui.receive(response);
+  assert.equal(node('event-dialog').open, false, 'A live response stays in the panel');
+  assert.match(node('event-toast').textContent, /请回应灭火器窗口/);
+  node('event-history-list').children[0].children[0].emit('click');
   const ending = nextState(response, value => { value.round.result = { winner: 'hako', reason: '访问者投降。' }; });
   ui.receive(ending);
   ui.receive(response);

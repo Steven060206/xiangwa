@@ -15,6 +15,8 @@ import { sendChat, getChatView } from './chat.mjs';
 
 const BODY_LIMIT = 64 * 1024;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+// Keep a single stylesheet request per seat, including simultaneous mobile reloads.
+const styles = ['style', 'chat', 'layout', 'help', 'review', 'map-history', 'table'];
 const staticFiles = new Map([
   ['/', ['../public/index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['../public/index.html', 'text/html; charset=utf-8']],
@@ -31,6 +33,11 @@ const staticFiles = new Map([
   ['/chat.js', ['../public/chat.js', 'text/javascript; charset=utf-8']],
   ['/chat.css', ['../public/chat.css', 'text/css; charset=utf-8']],
   ['/layout.css', ['../public/layout.css', 'text/css; charset=utf-8']],
+  ['/table.css', ['../public/table.css', 'text/css; charset=utf-8']],
+  ['/table.js', ['../public/table.js', 'text/javascript; charset=utf-8']],
+  ['/motion.js', ['../public/motion.js', 'text/javascript; charset=utf-8']],
+  ['/art.js', ['../public/art.js', 'text/javascript; charset=utf-8']],
+  ['/estate.svg', ['../public/estate.svg', 'image/svg+xml']],
   ['/map-history.css', ['../public/map-history.css', 'text/css; charset=utf-8']],
   ['/review.css', ['../public/review.css', 'text/css; charset=utf-8']],
   ['/review.js', ['../public/review.js', 'text/javascript; charset=utf-8']],
@@ -837,7 +844,10 @@ export function createGameServer({ deck, silentNumbers, initialItemOrder, create
       if (!isGet && request.method !== 'HEAD') fail(405, '此资源仅支持 GET 或 HEAD。');
       let data;
       try {
-        data = await readFile(new URL(resource[0], import.meta.url));
+        if (pathname === '/style.css') {
+          const sheets = await Promise.all(styles.map(name => readFile(new URL(`../public/${name}.css`, import.meta.url), 'utf8')));
+          data = Buffer.from(sheets.join('\n'));
+        } else data = await readFile(new URL(resource[0], import.meta.url));
       } catch (error) {
         if (error.code === 'ENOENT') fail(404, '页面不存在。');
         throw error;

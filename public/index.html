@@ -7,11 +7,6 @@
   <meta name="description" content="箱娃四至五人联机桌游 · 与朋友或人机一起拼出这座旧宅。">
   <title>箱娃 · 旧宅入席</title>
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/chat.css">
-  <link rel="stylesheet" href="/layout.css">
-  <link rel="stylesheet" href="/help.css">
-  <link rel="stylesheet" href="/review.css">
-  <link rel="stylesheet" href="/map-history.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -24,7 +19,7 @@
         <div class="entry-copy">
           <h1 id="entry-title">旧宅已开门。<br>一人，也可入席。</h1>
           <p class="entry-intro">一人扮演箱娃，三至四人作为访问者。<br>邀朋友入席，或补齐人机独自试玩。</p>
-          <div class="entry-drawing" aria-hidden="true"><svg viewBox="0 0 360 176" fill="none"><path d="M26 155H335M55 155V71L177 21L301 71V155M81 145V82H151V145M164 145V55H239V145M252 145V82H278V145M81 110H151M201 55V145M164 98H239"/><path class="drawing-accent" d="M159 155V116H184V155M162 24L177 17L192 24"/><path d="M99 91H130M99 97H130M214 67V85M221 67V85M264 95V116M101 125H131V145M177 67V84M184 67V84"/><path class="drawing-light" d="M39 159H320M47 164H310M62 168H297"/></svg><span>每一局，都是一座不同的旧宅。</span></div>
+          <div class="entry-drawing" aria-hidden="true"><img src="/estate.svg" alt="" width="840" height="540"></div>
         </div>
         <section id="entry-status" class="entry-form" aria-live="polite">
           <h2>正在确认入席</h2><p id="entry-status-text" class="form-description">请稍候，正在检查入口与已保存的座位。</p>
@@ -56,7 +51,7 @@
           <button id="recover-seat" type="submit" class="button secondary">恢复原座位</button>
         </form>
       </details>
-      <footer class="entry-footer"><span>先取出一楼大厅，再由访问者轮流抽板。</span><span>无声模式规则 · 资料整理中</span></footer>
+      <footer class="entry-footer"><span>先取出一楼大厅，再由访问者轮流抽板。</span><span>九间房 · 二十四处角落</span></footer>
     </section>
     <section id="room-view" class="room-view" hidden>
       <div id="action-feedback" class="action-feedback" role="status" aria-live="polite" hidden></div>
@@ -95,6 +90,7 @@
               <button type="button" data-view="chat" data-ui-control aria-controls="messages-pane" aria-pressed="false">消息 <span id="chat-unread" class="unread-badge" hidden></span></button>
             </nav>
             <aside class="setup-sidebar">
+              <button id="sheet-handle" type="button" data-ui-control aria-controls="action-pane" aria-label="展开操作面板" aria-expanded="false"></button>
               <section id="action-pane" aria-label="当前对局">
                 <section id="practice-panel" data-testid="practice-panel" class="practice-panel" hidden aria-label="回合操作"></section>
                 <section id="opening-panel" data-testid="opening-panel" class="opening-panel practice-panel" hidden aria-label="开局准备"></section>
@@ -120,7 +116,18 @@
     <div class="roster-heading"><h2 id="players-heading">本桌座次</h2><button type="button" class="text-button" popovertarget="table-seats" popovertargetaction="hide">收起</button></div>
     <div id="map-positions"><ol id="setup-seats" class="seats setup-seats"></ol></div>
   </section>
-  <section id="room-menu" class="room-menu" popover="auto" aria-label="房间操作"><h2>房间操作</h2><div id="room-menu-content"></div><button id="issue-seat-code" type="button" class="text-button">领取我的座位恢复码</button><p id="seat-code-result" class="small-note" role="status" hidden></p><button type="button" class="text-button" popovertarget="room-menu" popovertargetaction="hide">收起</button></section>
+  <section id="room-menu" class="room-menu" popover="auto" aria-label="房间操作">
+    <h2>房间操作</h2>
+    <div id="room-share"></div>
+    <div class="table-options">
+      <label><input id="motion-enabled" type="checkbox">桌面动效</label>
+      <label><input id="sound-enabled" type="checkbox">游戏音效</label>
+    </div>
+    <div id="room-menu-content"></div>
+    <button id="issue-seat-code" type="button" class="text-button">领取我的座位恢复码</button>
+    <p id="seat-code-result" class="small-note" role="status" hidden></p>
+    <button type="button" class="text-button" popovertarget="room-menu" popovertargetaction="hide">收起</button>
+  </section>
   <div id="event-toast" class="event-toast" role="status" aria-live="polite" hidden></div>
   <section id="event-history" data-testid="event-history" class="event-history" popover="auto" aria-label="最近事件"><div class="event-history-heading"><h2>最近事件</h2><button type="button" class="text-button" popovertarget="event-history" popovertargetaction="hide">收起</button></div><ol id="event-history-list"></ol><p id="event-history-empty" class="small-note">暂时没有新事件。获得物品和重要变化会留在这里。</p></section>
   <dialog id="event-dialog" class="event-dialog" aria-labelledby="event-title" aria-describedby="event-body">
