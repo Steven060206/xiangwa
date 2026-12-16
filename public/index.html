@@ -1,14 +1,11 @@
 <!doctype html>
-<html lang="zh-CN" data-art="chibi">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#171c3b">
+  <meta name="theme-color" content="#10191c">
   <meta name="description" content="箱娃四至五人联机桌游 · 与朋友或人机一起拼出这座旧宅。">
   <title>箱娃 · 夜探旧宅</title>
-  <script>
-    try { if (localStorage.getItem('hako.table.art') === 'noir') document.documentElement.dataset.art = 'noir'; } catch {}
-  </script>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
@@ -20,13 +17,9 @@
     <section id="entry-view" class="entry-view" aria-labelledby="entry-title">
       <header class="title-screen">
         <h1 id="entry-title" class="game-logo">箱娃</h1>
-        <div class="art-choice" role="group" aria-label="画面风格">
-          <button type="button" data-art-choice="chibi" aria-pressed="true">Q 版</button>
-          <button type="button" data-art-choice="noir" aria-pressed="false">写实</button>
-        </div>
       </header>
       <div class="entry-layout">
-        <div class="entry-sign"><span aria-hidden="true" class="charm bow"></span><strong>夜探旧宅</strong></div>
+        <div class="entry-sign"><strong>夜探旧宅</strong></div>
         <section id="entry-status" class="entry-form" aria-live="polite">
           <h2>正在确认入席</h2><p id="entry-status-text" class="form-description">请稍候，正在检查入口与已保存的座位。</p>
           <button id="entry-retry" data-testid="entry-retry" class="button secondary" type="button" hidden>重试</button>
@@ -34,7 +27,7 @@
         <form id="access-form" data-testid="access-form" class="entry-form" hidden>
           <h2>凭邀请入宅</h2><p id="invite-destination" class="entry-note" hidden></p><p class="form-description">输入朋友发来的邀请码，验证后即可创建或加入房间。</p>
           <label for="access-code">邀请码</label><input id="access-code" data-testid="access-code" name="inviteCode" type="text" placeholder="输入邀请码" maxlength="80" autocomplete="off" autocapitalize="characters" spellcheck="false" required aria-describedby="access-note">
-          <button id="redeem-access" data-testid="redeem-access" class="button primary" type="submit"><i class="charm key" aria-hidden="true"></i>验证邀请码</button>
+          <button id="redeem-access" data-testid="redeem-access" class="button primary" type="submit">验证邀请码</button>
           <p id="access-note" class="entry-note">邀请码有使用期限。已入席的玩家可继续原来的游戏。</p>
         </form>
         <form id="entry-form" class="entry-form" hidden>
@@ -42,7 +35,7 @@
           <div class="entry-mode" role="group" aria-label="入席方式"><button type="button" id="entry-create" class="button secondary" aria-pressed="true">创建房间</button><button type="button" id="entry-join" class="button secondary" aria-pressed="false">加入房间</button></div>
           <label for="nickname">昵称</label><input id="nickname" data-testid="nickname" name="nickname" type="text" placeholder="你想被怎样称呼" maxlength="16" autocomplete="nickname" required>
           <div class="player-count-choice"><label for="player-count">建房人数</label><select id="player-count" data-testid="player-count" name="playerCount"><option value="4">四人 · 一名箱娃，三名访问者</option><option value="5">五人 · 一名箱娃，四名访问者</option></select></div>
-          <button id="create-room" data-testid="create-room" class="button primary" type="submit"><i class="charm key" aria-hidden="true"></i>创建房间</button>
+          <button id="create-room" data-testid="create-room" class="button primary" type="submit">创建房间</button>
           <div class="form-divider"><span>已有朋友在等你？</span></div>
           <label for="room-code">房间码</label><div class="join-row"><input id="room-code" data-testid="room-code" name="roomCode" type="text" placeholder="输入房间码" maxlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="join-room" data-testid="join-room" class="button primary" type="button">加入房间</button></div>
         </form>
@@ -125,7 +118,6 @@
   <section id="room-menu" class="room-menu" popover="auto" aria-label="房间操作">
     <h2>房间操作</h2>
     <div id="room-share"></div>
-    <div id="room-art"><span>画面风格</span></div>
     <div class="table-options">
       <label><input id="motion-enabled" type="checkbox">游戏动效</label>
       <label><input id="sound-enabled" type="checkbox">游戏音效</label>

@@ -716,7 +716,7 @@ test('dragging a drawn board only selects a legal preview, and local zoom never 
   assert.equal(placed.setup.placements.length, 2);
 });
 
-test('art changes keep the same map, drafts and private information without sending an action', { timeout: 60000 }, async t => {
+test('realistic artwork keeps map targets private and room preferences preserve zoom and action drafts', { timeout: 60000 }, async t => {
   const { people, prepare, act, snapshot, open } = await session(t, 5);
   await prepare();
   const [, first, second] = people;
@@ -748,19 +748,20 @@ test('art changes keep the same map, drafts and private information without send
   });
   const original = await mapState();
   assert.ok(original.size && original.tiles.length && original.targets.length === 3);
-  async function switchArt(theme) {
+  assert.match(await page.locator('#turn-portrait').evaluate(el => getComputedStyle(el).backgroundImage), /witnesses\.webp/);
+  assert.match(await page.locator('#board-viewport').evaluate(el => getComputedStyle(el).backgroundImage), /desk\.webp/);
+  for (const preference of ['sound-enabled', 'motion-enabled']) {
     await page.getByTestId('room-menu-toggle').click();
-    await page.locator('#room-art [data-art-choice=' + theme + ']').click();
+    assert.equal(await page.locator('#room-menu .art-choice, #room-art').count(), 0);
+    const toggle = page.locator('#' + preference);
+    const initial = await toggle.isChecked();
+    await toggle.click();
+    assert.equal(await toggle.isChecked(), !initial);
+    await toggle.click();
     await page.keyboard.press('Escape');
-    assert.equal(await page.locator('html').getAttribute('data-art'), theme);
-    assert.equal(await page.locator('#room-art [data-art-choice=' + theme + ']').getAttribute('aria-pressed'), 'true');
-  }
-  for (const theme of ['noir', 'chibi']) {
-    await switchArt(theme);
     assert.deepEqual(await mapState(), original);
-    const atlas = theme === 'noir' ? '/manor.webp' : '/playrooms.webp';
     assert.deepEqual(await page.locator('#tile-board .furniture').evaluateAll(images =>
-      [...new Set(images.map(image => image.getAttribute('href')))]), [atlas]);
+      [...new Set(images.map(image => image.getAttribute('href')))]), ['/manor.webp']);
     assert.equal(await page.getByTestId('peek-use-night-vision').isChecked(), false);
     assert.equal(await page.locator('a[href="#action-peek"]').getAttribute('aria-current'), 'true');
     const ratio = await page.locator('.action-category-nav [aria-current=true]').evaluate(button => {
@@ -773,19 +774,16 @@ test('art changes keep the same map, drafts and private information without send
       const fg = luminance(style.color), bg = luminance(style.backgroundColor);
       return (Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05);
     });
-    assert.ok(ratio >= 4.5, theme + ' selected action contrast: ' + ratio);
-    assert.equal(await other.locator('html').getAttribute('data-art'), 'chibi');
+    assert.ok(ratio >= 4.5, preference + ' selected action contrast: ' + ratio);
+    assert.equal(await other.locator('#tile-board .furniture').first().getAttribute('href'), '/manor.webp');
     assert.equal(await other.locator('.available-corner, .available-room, .route-door').count(), 0);
     assert.equal(await page.getByTestId('hako-location').count(), 0);
   }
   await nav(page, 'inventory');
   const item = page.locator('[data-item-id=night_vision] .item-stamp.equipment').first();
-  assert.match(await item.evaluate(el => getComputedStyle(el).backgroundImage), /gear\.webp/);
-  await switchArt('noir');
   assert.match(await item.evaluate(el => getComputedStyle(el).backgroundImage), /evidence\.webp/);
   await page.evaluate(async () => {
-    for (const name of ['wordmark', 'moonlit', 'companions', 'playrooms', 'garden', 'charms', 'gear',
-      'calligraphy', 'rainhouse', 'witnesses', 'manor', 'desk', 'evidence']) {
+    for (const name of ['calligraphy', 'rainhouse', 'witnesses', 'manor', 'desk', 'evidence']) {
       const image = new Image();
       image.src = '/' + name + '.webp';
       await image.decode();
@@ -793,6 +791,7 @@ test('art changes keep the same map, drafts and private information without send
   });
   assert.deepEqual(posts, []);
   assert.deepEqual(await snapshot(first), before);
+  await page.evaluate(() => localStorage.setItem('hako.table.art', 'chibi'));
   await page.setViewportSize({ width: 375, height: 667 });
   await page.reload();
   await page.locator('#tile-board .furniture').first().waitFor({ state: 'attached' });

@@ -124,7 +124,8 @@ test('advanced deployment tools require the deployer to choose a runtime directo
 
 test('game illustration atlases contain only WebP pixels and optional alpha, without metadata', async () => {
   const paths = tracked.filter(path => path.endsWith('.webp'));
-  assert.ok(paths.length > 0);
+  assert.deepEqual(paths.sort(), ['calligraphy', 'desk', 'evidence', 'manor', 'rainhouse', 'witnesses']
+    .map(name => 'public/' + name + '.webp'));
   for (const path of paths) {
     const data = await readFile(join(root, path));
     assert.equal(data.toString('ascii', 0, 4), 'RIFF', path);

@@ -16,7 +16,7 @@ import { sendChat, getChatView } from './chat.mjs';
 const BODY_LIMIT = 64 * 1024;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 // Keep a single stylesheet request per seat, including simultaneous mobile reloads.
-const styles = ['style', 'chat', 'layout', 'help', 'review', 'map-history', 'table', 'art', 'noir'];
+const styles = ['style', 'chat', 'layout', 'help', 'review', 'map-history', 'table', 'art'];
 const staticFiles = new Map([
   ['/', ['../public/index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['../public/index.html', 'text/html; charset=utf-8']],
@@ -37,8 +37,7 @@ const staticFiles = new Map([
   ['/table.js', ['../public/table.js', 'text/javascript; charset=utf-8']],
   ['/motion.js', ['../public/motion.js', 'text/javascript; charset=utf-8']],
   ['/art.js', ['../public/art.js', 'text/javascript; charset=utf-8']],
-  ...['wordmark', 'moonlit', 'garden', 'playrooms', 'companions', 'charms', 'gear',
-    'calligraphy', 'rainhouse', 'desk', 'manor', 'witnesses', 'evidence'].map(name =>
+  ...['calligraphy', 'rainhouse', 'desk', 'manor', 'witnesses', 'evidence'].map(name =>
     ['/' + name + '.webp', ['../public/' + name + '.webp', 'image/webp']]),
   ['/map-history.css', ['../public/map-history.css', 'text/css; charset=utf-8']],
   ['/review.css', ['../public/review.css', 'text/css; charset=utf-8']],

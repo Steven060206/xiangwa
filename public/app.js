@@ -11,7 +11,7 @@ import { createHelpUI } from './help.js';
 import { beginApplication, discardApplication, pendingApplication } from './seat-access.js';
 import { initTable, markTargets, selectCategory, setSheet } from './table.js';
 import { initMotion, animateProgress } from './motion.js';
-import { initArt, paintPortrait } from './art.js';
+import { paintPortrait } from './art.js';
 
 const $ = id => document.getElementById(id);
 const feedback = createFeedbackUI();
@@ -1759,7 +1759,6 @@ function updateShareLocation() {
 compactHeader.addEventListener('change', updateShareLocation);
 const stopDragging = initTable(() => state && canPlace() && state.setup.drawnTileId);
 initMotion();
-initArt();
 for (const element of document.querySelectorAll('#floor-tabs button, #focus-current-action, #focus-inventory, #map-focus')) element.dataset.uiControl = '';
 $('event-history-toggle').firstChild.textContent = '事件 ';
 

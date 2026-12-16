@@ -2323,10 +2323,9 @@ test('HTTP boundary rejects malformed requests and only exposes intended static 
   assert.match(await maps.text(), /MAP_TILES/);
 });
 
-test('both sets of game art are available locally and only approved art paths are served', async t => {
+test('only the six local realistic illustrations are served, with no retired theme files', async t => {
   const { base } = await startServer(t);
-  for (const name of ['wordmark', 'moonlit', 'companions', 'playrooms', 'garden', 'charms', 'gear',
-    'calligraphy', 'rainhouse', 'witnesses', 'manor', 'desk', 'evidence']) {
+  for (const name of ['calligraphy', 'rainhouse', 'witnesses', 'manor', 'desk', 'evidence']) {
     const url = base + '/' + name + '.webp';
     const head = await fetch(url, { method: 'HEAD' });
     assert.equal(head.status, 200, name);
@@ -2339,7 +2338,9 @@ test('both sets of game art are available locally and only approved art paths ar
     assert.equal(data.length, Number(head.headers.get('content-length')));
     assert.deepEqual(data, await readFile(new URL('../public/' + name + '.webp', import.meta.url)));
   }
-  assert.equal((await fetch(base + '/unlisted.webp')).status, 404);
-  assert.equal((await fetch(base + '/public/gear.webp')).status, 404);
+  for (const name of ['wordmark', 'moonlit', 'companions', 'playrooms', 'garden', 'charms', 'gear', 'unlisted']) {
+    assert.equal((await fetch(base + '/' + name + '.webp')).status, 404);
+  }
+  assert.equal((await fetch(base + '/public/evidence.webp')).status, 404);
   assert.equal((await fetch(base + '/api/health')).headers.get('cache-control'), 'no-store');
 });

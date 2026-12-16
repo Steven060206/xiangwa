@@ -27,12 +27,11 @@ function drawing(path, name, viewBox) {
 
 // Only board ID and rotation affect the artwork. Rules, doors and labels are separate SVG layers.
 const roomIndex = ['hall', 'study', 'bathroom', 'dining', 'upstairs', 'basement', 'children', 'storage', 'living'];
-const atlas = () => document.documentElement.dataset.art === 'noir' ? '/manor.webp' : '/playrooms.webp';
 export function furnish(id) {
   const cell = roomIndex.indexOf(id);
   const image = document.createElementNS('http://www.w3.org/2000/svg', 'image');
   for (const [name, value] of Object.entries({
-    class: 'furniture', href: atlas(), x: -100 * (cell % 3), y: -100 * Math.floor(cell / 3),
+    class: 'furniture', href: '/manor.webp', x: -100 * (cell % 3), y: -100 * Math.floor(cell / 3),
     width: 300, height: 300, preserveAspectRatio: 'none', 'clip-path': 'url(#room-art-clip)', 'aria-hidden': 'true',
   })) image.setAttribute(name, value);
   return image;
@@ -43,35 +42,11 @@ export function paintPortrait(element, player) {
   element.dataset.face = player.role === 'hako' ? 0 : player.seat + 1;
 }
 
-export function initArt() {
-  const root = document.documentElement;
-  const menu = document.querySelector('.art-choice').cloneNode(true);
-  document.getElementById('room-art').append(menu);
-  const controls = document.querySelectorAll('[data-art-choice]');
-  const update = choice => {
-    root.dataset.art = choice;
-    for (const button of controls) button.setAttribute('aria-pressed', String(button.dataset.artChoice === choice));
-    document.querySelector('meta[name="theme-color"]').content = choice === 'noir' ? '#10191c' : '#171c3b';
-    for (const image of document.querySelectorAll('image.furniture')) image.setAttribute('href', atlas());
-  };
-  for (const button of controls) button.addEventListener('click', () => {
-    update(button.dataset.artChoice);
-    try { localStorage.setItem('hako.table.art', root.dataset.art); } catch { /* Session only. */ }
-  });
-  update(root.dataset.art);
-}
-
 export function emblem(id) {
-  const ink = drawing(drawings[id] || drawings.inventory, 'ink-icon', '0 0 32 32');
-  if (!['action', 'map', 'inventory', 'public', 'chat', 'move', 'peek', 'weapon', 'key', 'power'].includes(id)) return ink;
-  const icon = document.createElement('span');
-  icon.className = 'charm ' + id;
-  icon.setAttribute('aria-hidden', 'true');
-  icon.append(ink);
-  return icon;
+  return drawing(drawings[id] || drawings.inventory, 'ink-icon', '0 0 32 32');
 }
 
-// Both 4 × 3 inventory atlases use the same cell for a skill, independent of deal order.
+// Cell order in the 4 × 3 atlas is independent of deal order.
 const equipment = [
   'walkie_talkie', 'spirit_pen', 'ventriloquist_doll', 'stethoscope',
   'nightmare_letter', 'shrine_bell', 'relic_ring', 'smartphone',
